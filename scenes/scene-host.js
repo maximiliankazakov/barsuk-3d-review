@@ -17,7 +17,7 @@
   } catch {
     // Browsers may disable local storage for embedded or file documents.
   }
-  if (scene) state = { privateContent: { id: scene, time: 0, zoomed: false } };
+  if (scene) state = { privateContent: { id: scene, time: 0 } };
 
   window.openai = {
     get widgetState() { return state; },

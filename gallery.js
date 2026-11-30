@@ -3,11 +3,10 @@ const views = {
   cassette: ['Выдача прямо из кассеты', 'cassette.html', 'Первый макет. Курьеры забирают тары с фасада. Один задержанный заказ может занять всю кассету.', 'late', 'Если один заказ задержался'],
   fast: ['Один холодильник для быстрой выдачи', 'gallery.html?scene=fast', 'Нужны сигнал о прибытии курьера и свободная ячейка. Остальные заказы идут в основной холодный буфер.'],
   gallery: ['Все 14 анимаций', 'gallery.html', 'Выберите сценарий. Ход цикла можно перемотать и посмотреть крупным планом.'],
-  loader: ['Сменный стеллаж и напольный загрузчик', 'gallery.html?scene=hybrid', 'Робот оставляет стеллаж с партией. Локальный загрузчик доставляет тару в ячейки по одной.', 'overhead', 'Версия с верхней кареткой'],
+  loader: ['Сменный стеллаж и напольный загрузчик', 'gallery.html?scene=hybrid', 'Таблетка оставляет стеллаж. Каретка на неподвижной раме переносит тару в ячейку.', 'overhead', 'Версия с верхней кареткой'],
   late: ['Обмен кассет с задержанным заказом', 'gallery.html?scene=cassette-exchange', 'Последний заказ перемещают в адресную резервную ячейку. Пустую кассету вывозят, и док принимает новую.', 'cassette', 'Выдача из кассеты'],
   manual: ['2.2 · Ручная приёмка', 'gallery.html?scene=2.2', 'Сотрудник снимает тару у дока и ставит её в холодильник с фасада.'],
   lift: ['2.1 · Лифт с толкателем', 'gallery.html?scene=2.1', 'Платформа передаёт тару приёмнику, а лифт подаёт её на полку с тыла.'],
-  layout: ['План пилота на одном холодильнике', 'pilot.html', 'Переключите 2.2 и 2.1, чтобы сравнить размещение оборудования.'],
   storage: ['План вместимости', 'storage.html', 'Выберите холодильник, чтобы увидеть маршрут. На схеме с шестью ячейками на ярус виден резерв в 24 ячейки.'],
   exchange: ['План обмена кассет', 'exchange.html', 'Посмотрите, где таблетка ждёт, пока вторая вывозит пустую кассету из дока.']
 };
@@ -19,7 +18,7 @@ const openScene = document.querySelector('#open-scene');
 const relatedScene = document.querySelector('#related-scene');
 const viewer = document.querySelector('#viewer');
 const fullscreenButton = document.querySelector('[data-fullscreen]');
-const outsideViewer = document.querySelectorAll('.skip, .site-header, .intro, .options, .lower');
+const outsideViewer = document.querySelectorAll('.skip, .site-header, .intro, .options');
 const release = document.documentElement.dataset.release;
 const links = document.querySelectorAll('[data-view]');
 let active = 'overhead';

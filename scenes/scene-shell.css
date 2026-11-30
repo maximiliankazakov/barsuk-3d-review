@@ -24,7 +24,7 @@
 
 html > body {
   width: 100%;
-  max-width: 1080px;
+  max-width: 1560px;
   margin-inline: auto;
   padding: clamp(12px, 3vw, 32px);
 }

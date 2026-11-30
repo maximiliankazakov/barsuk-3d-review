@@ -43,6 +43,9 @@
     #barsuk-concepts-3d .concepts-area { margin-top: calc(var(--font-size-base) * .35); min-block-size: 1.45em; white-space: normal; overflow-wrap: anywhere; }
     #barsuk-concepts-3d .concepts-canvas { display: block; width: 100%; height: clamp(240px, 59cqi, 485px); }
     #barsuk-concepts-3d { container-type: inline-size; }
+    @container (min-width: 540px) {
+      #barsuk-concepts-3d .concepts-canvas { height: min(calc(61cqi + 10px), 850px); }
+    }
     #barsuk-concepts-3d .concepts-probe { position: absolute; visibility: hidden; pointer-events: none; }
     #barsuk-concepts-3d .concepts-controls { margin-top: calc(var(--font-size-base) * .25); gap: calc(var(--font-size-base) * .60); }
     #barsuk-concepts-3d .concepts-buttons { display: grid; grid-template-columns: 8.8em 7.1em; justify-items: start; align-items: center; }
@@ -64,7 +67,6 @@
   </div>
   <p class="concepts-selected text-small" data-selected hidden></p>
   <p class="concepts-area text-small" data-area></p>
-  <canvas class="concepts-canvas" role="img" aria-describedby="barsuk-concept-status"></canvas>
   <span class="concepts-probe" aria-hidden="true"></span>
   <div class="viz-controls concepts-controls" role="group" aria-label="Управление просмотром">
     <div class="concepts-buttons">
@@ -76,6 +78,7 @@
       <input class="form-range" id="barsuk-concept-time" type="range" min="0" max="1000" value="0" data-time>
     </div>
   </div>
+  <canvas class="concepts-canvas" role="img" aria-describedby="barsuk-concept-status"></canvas>
   <p class="concepts-status" id="barsuk-concept-status" aria-live="polite" data-status></p>
 
   <script>

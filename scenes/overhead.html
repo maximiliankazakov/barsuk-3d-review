@@ -28,9 +28,13 @@
       --wait-bay: color-mix(in srgb, var(--orange) 14%, var(--background));
       --clash: color-mix(in srgb, var(--destructive) 75%, var(--foreground));
       color: var(--foreground);
+      container-type: inline-size;
     }
     #barsuk-addressed-3d .sort-note { margin-top: calc(var(--font-size-base) * .4); }
     #barsuk-addressed-3d canvas { display: block; width: 100%; height: clamp(248px, 54vw, 390px); }
+    @container (min-width: 540px) {
+      #barsuk-addressed-3d canvas { height: min(calc(65cqi + 26px), 860px); }
+    }
     #barsuk-addressed-3d .sort-probe { position: absolute; visibility: hidden; pointer-events: none; }
     #barsuk-addressed-3d .sort-controls { margin-top: calc(var(--font-size-base) * .35); }
     #barsuk-addressed-3d [data-beam-run][aria-pressed="true"] {
@@ -54,7 +58,6 @@
 
   <h2 id="barsuk-addressed-3d-title">Четыре тары из одного дока</h2>
   <p class="text-small sort-note">25 м² · 6 шкафов · 4 уровня по 6 ячеек</p>
-  <canvas role="img" aria-label="Зона выдачи в разрезе. Каретка раскладывает четыре тары по обоим рядам. Следующая таблетка ждёт в боковом кармане. После раскладки пустая кассета уезжает через общий док и уступает место новой."></canvas>
   <span class="sort-probe" aria-hidden="true"></span>
   <div class="viz-controls sort-controls" aria-label="Ход раскладки">
     <button type="button" class="btn btn-primary" data-play>Вся партия</button>
@@ -74,6 +77,7 @@
       <option value="baseline">Исходная · 2,90 м</option>
     </select>
   </label>
+  <canvas role="img" aria-label="Зона выдачи в разрезе. Каретка раскладывает четыре тары по обоим рядам. Следующая таблетка ждёт в боковом кармане. После раскладки пустая кассета уезжает через общий док и уступает место новой."></canvas>
   <p class="sort-status" aria-live="polite">Четыре тары ждут в кассете у дока за шкафом №1.</p>
 
   <script>

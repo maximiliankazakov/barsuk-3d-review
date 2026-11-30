@@ -26,6 +26,7 @@
       --courier-line: color-mix(in srgb, var(--green) 55%, var(--foreground));
       --courier-floor: color-mix(in srgb, var(--green) 8%, var(--background));
       color: var(--foreground);
+      container-type: inline-size;
     }
 
     #barsuk-cassette-3d canvas {
@@ -33,6 +34,9 @@
       width: 100%;
       height: clamp(228px, 55vw, 370px);
       margin-top: calc(var(--font-size-base) * .3);
+    }
+    @container (min-width: 540px) {
+      #barsuk-cassette-3d canvas { height: min(calc(61cqi + 37px), 820px); }
     }
 
     #barsuk-cassette-3d .cassette-colour {
@@ -56,7 +60,6 @@
   </style>
 
   <h2 id="barsuk-cassette-3d-title">Выдача из сменной кассеты</h2>
-  <canvas role="img" aria-label="Охлаждаемая секция в разрезе. Загрузка и вывоз кассет с тыла через один док, выдача заказов с фасада. Боковой карман освобождает проезд во время обмена."></canvas>
   <span class="cassette-colour" aria-hidden="true"></span>
   <div class="viz-controls cassette-control" aria-label="Показ рабочего цикла">
     <button class="btn btn-primary" type="button" data-play>Весь цикл</button>
@@ -65,6 +68,7 @@
     <button class="btn" type="button" data-step="wait" aria-pressed="false">Ожидание</button>
     <button class="btn" type="button" data-step="exchange" aria-pressed="false">Обмен кассет</button>
   </div>
+  <canvas role="img" aria-label="Охлаждаемая секция в разрезе. Загрузка и вывоз кассет с тыла через один док, выдача заказов с фасада. Боковой карман освобождает проезд во время обмена."></canvas>
   <p class="cassette-status" aria-live="polite">Таблетка везёт к тыльной стороне секции кассету с заказами №1–4.</p>
 
   <script>

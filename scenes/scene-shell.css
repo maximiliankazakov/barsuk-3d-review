@@ -51,7 +51,7 @@ html > body {
   flex: 1 0 auto;
 }
 
-:root[data-scene-size-to-viewport]:not([data-scene-fullscreen]) > body > section:has(> canvas) > :not(canvas) {
+:root:is([data-scene-size-to-viewport], [data-scene-fullscreen]) > body > section:has(> canvas) > :not(canvas) {
   flex-shrink: 0;
 }
 

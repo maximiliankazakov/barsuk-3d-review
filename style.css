@@ -29,7 +29,7 @@ h1, h2, p { margin: 0; }
 h1, h2 { line-height: 1.13; letter-spacing: -.035em; }
 
 .shell { width: min(100% - clamp(1.5rem, 3.2vw, 4rem), 137.5rem); margin-inline: auto; }
-main.shell { padding: .95rem 0 2.5rem; }
+main.shell { padding: .95rem 0 1.25rem; }
 .site-header { background: var(--white); border-bottom: 1px solid var(--line); }
 .masthead { min-height: 3.75rem; display: flex; justify-content: space-between; align-items: center; gap: .45rem 1rem; }
 .brand { display: inline-flex; align-items: center; gap: .55rem; color: var(--green-deep); font-size: 1.36rem; font-weight: 800; letter-spacing: -.035em; text-decoration: none; }
@@ -136,8 +136,11 @@ body.viewer-expanded-page { overflow: hidden; }
 @media (max-height: 480px), (max-width: 480px) {
   .viewer:is(:fullscreen, .viewer-expanded) .viewer-header {
     align-items: center;
+    flex-wrap: nowrap;
     padding-block: .35rem;
   }
+  .viewer:is(:fullscreen, .viewer-expanded) .viewer-header > :first-child { min-width: 0; }
+  .viewer:is(:fullscreen, .viewer-expanded) .viewer-links { flex-shrink: 0; }
   .viewer:is(:fullscreen, .viewer-expanded) .viewer-header h2 { font-size: 1.06rem; }
   .viewer:is(:fullscreen, .viewer-expanded) .viewer-header p,
   .viewer:is(:fullscreen, .viewer-expanded) .viewer-header .plain-link { display: none; }

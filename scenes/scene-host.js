@@ -31,21 +31,40 @@
     },
   };
 
-  if (window.parent === window || location.origin === 'null') return;
+  if (!embedded || window.parent === window || location.origin === 'null') return;
+  try {
+    if (window.parent.location.origin !== location.origin) return;
+  } catch {
+    return;
+  }
 
   document.addEventListener('DOMContentLoaded', () => {
     const section = document.querySelector('body > section');
     if (!section) return;
+    root.dataset.sceneFit = '';
     let lastHeight;
+    let pendingFrame;
     const publishHeight = () => {
-      const { bottom } = section.getBoundingClientRect();
+      pendingFrame = undefined;
+      if (root.hasAttribute('data-scene-fullscreen')) return;
+      const { top, height: sectionHeight } = section.getBoundingClientRect();
       const bottomPadding = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
-      const height = Math.ceil(bottom + window.scrollY + bottomPadding);
+      const contentHeight = Math.max(sectionHeight, section.scrollHeight);
+      const height = Math.ceil(top + contentHeight + window.scrollY + bottomPadding);
       if (!height || height === lastHeight) return;
       lastHeight = height;
-      window.parent.postMessage({ type: 'barsuk-scene-height', height }, location.origin);
+      window.parent.postMessage({ type: 'barsuk-scene-height', url: location.href, height }, location.origin);
     };
-    new ResizeObserver(publishHeight).observe(section);
-    publishHeight();
+    const scheduleHeight = () => {
+      if (pendingFrame === undefined) pendingFrame = requestAnimationFrame(publishHeight);
+    };
+    const observer = new ResizeObserver(scheduleHeight);
+    observer.observe(section);
+    for (const child of section.children) observer.observe(child);
+    new MutationObserver(() => {
+      lastHeight = undefined;
+      scheduleHeight();
+    }).observe(root, { attributeFilter: ['data-scene-fullscreen'] });
+    scheduleHeight();
   }, { once: true });
 })();

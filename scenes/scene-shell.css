@@ -33,6 +33,38 @@ html > body {
   background: transparent;
 }
 
+:root[data-scene-embed][data-theme="dark"] {
+  background: var(--background);
+}
+
+:root[data-scene-fit]:not([data-scene-fullscreen]) {
+  overflow-y: hidden;
+}
+
+:root[data-scene-fit]:not([data-scene-fullscreen]) > body > section:has(> canvas) {
+  display: flex;
+  flex-direction: column;
+  min-block-size: var(--scene-inline-space, 0px);
+}
+
+:root[data-scene-fit]:not([data-scene-fullscreen]) > body > section > canvas {
+  flex: 1 0 auto;
+}
+
+:root[data-scene-size-to-viewport]:not([data-scene-fullscreen]) > body > section:has(> canvas) > :not(canvas) {
+  flex-shrink: 0;
+}
+
+:root[data-scene-size-to-viewport]:not([data-scene-fullscreen]) > body > section > canvas {
+  flex: 1 1 300px;
+  min-block-size: 300px;
+}
+
+:root[data-scene-compact]:not([data-scene-fullscreen]) > body > section :is(.viz-controls, [data-steps]) .btn {
+  --btn-size: 32px;
+  padding-inline: .5rem;
+}
+
 :root[data-scene-embed] > body {
   max-width: none;
   padding: 0;
@@ -51,7 +83,14 @@ html > body {
 
 :root[data-scene-fullscreen] > body > section canvas {
   flex: 1 1 0;
-  min-height: 110px;
+  min-height: clamp(72px, 18dvh, 110px);
+}
+
+@media (max-height: 465px), (max-width: 460px) {
+  :root[data-scene-fullscreen] > body > section :is(.viz-controls, [data-steps]) .btn {
+    --btn-size: 32px;
+    padding-inline: .5rem;
+  }
 }
 
 :root[data-scene-embed] > body > section > h2:first-of-type {

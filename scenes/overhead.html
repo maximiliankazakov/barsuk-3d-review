@@ -7,8 +7,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; object-src 'none'">
   <title>Четыре тары из одного дока · Барсук</title>
   <link rel="stylesheet" href="./visualize.css">
-  <link rel="stylesheet" href="./scene-shell.css?v=20261130-7">
-  <script src="./scene-host.js?v=20261130-7"></script>
+  <link rel="stylesheet" href="./scene-shell.css?v=20261130-8">
+  <script src="./scene-host.js?v=20261130-8"></script>
 </head>
 <body>
 <section id="barsuk-addressed-3d" aria-labelledby="barsuk-addressed-3d-title">
@@ -37,6 +37,36 @@
     }
     #barsuk-addressed-3d .sort-probe { position: absolute; visibility: hidden; pointer-events: none; }
     #barsuk-addressed-3d .sort-controls { margin-top: calc(var(--font-size-base) * .35); }
+    #barsuk-addressed-3d .sort-steps {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: .35rem;
+      max-width: 35rem;
+      margin-top: .45rem;
+    }
+    #barsuk-addressed-3d .sort-steps[hidden] { display: none; }
+    #barsuk-addressed-3d .sort-step {
+      min-height: 36px;
+      padding: .24rem .16rem;
+      border: 0;
+      border-bottom: 2px solid var(--edge);
+      color: color-mix(in srgb, var(--foreground) 78%, var(--background));
+      background: transparent;
+      font: inherit;
+      font-size: .875rem;
+      line-height: 1.22;
+      cursor: pointer;
+    }
+    #barsuk-addressed-3d .sort-step:hover,
+    #barsuk-addressed-3d .sort-step[aria-current="step"] { color: var(--scene-action, var(--foreground)); }
+    #barsuk-addressed-3d .sort-step[aria-current="step"] {
+      border-color: var(--scene-action, var(--mechanism));
+      font-weight: 750;
+    }
+    #barsuk-addressed-3d .sort-step:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+    @media (pointer: coarse) {
+      #barsuk-addressed-3d .sort-step { min-height: 44px; }
+    }
     #barsuk-addressed-3d [data-beam-run][aria-pressed="true"] {
       color: var(--foreground);
       background: var(--shelf);
@@ -50,9 +80,9 @@
       margin-top: calc(var(--font-size-base) * .65);
     }
     #barsuk-addressed-3d .sort-options[hidden] { display: none; }
-    #barsuk-addressed-3d .sort-status { margin-top: calc(var(--font-size-base) * .6); min-block-size: 3em; }
+    #barsuk-addressed-3d .sort-status { margin-top: calc(var(--font-size-base) * .35); min-block-size: 2.75em; }
     @media (max-width: 420px) {
-      #barsuk-addressed-3d .sort-status { min-block-size: 4.5em; }
+      #barsuk-addressed-3d .sort-status { min-block-size: 3.6em; }
     }
   </style>
 
@@ -69,6 +99,12 @@
     <button type="button" class="btn" data-tote="2" aria-pressed="false">Тара 3</button>
     <button type="button" class="btn" data-tote="3" aria-pressed="false">Тара 4</button>
   </div>
+  <div class="sort-steps" role="group" aria-label="Этапы анимации" data-steps>
+    <button type="button" class="sort-step" data-step="0" aria-current="step">Забор</button>
+    <button type="button" class="sort-step" data-step="1">Переезд</button>
+    <button type="button" class="sort-step" data-step="2">Спуск</button>
+    <button type="button" class="sort-step" data-step="3">Укладка</button>
+  </div>
   <label class="sort-options text-small" data-height-options hidden>Компоновка
     <select class="form-select" data-height-scenario>
       <option value="shortHead" selected>Компактная каретка</option>
@@ -77,8 +113,8 @@
       <option value="baseline">Исходная · 2,90 м</option>
     </select>
   </label>
-  <canvas role="img" aria-label="Зона выдачи в разрезе. Каретка раскладывает четыре тары по обоим рядам. Следующая таблетка ждёт в боковом кармане. После раскладки пустая кассета уезжает через общий док и уступает место новой."></canvas>
-  <p class="sort-status" aria-live="polite">Четыре тары ждут в кассете у дока за шкафом №1.</p>
+  <p class="sort-status" id="sort-guided-status" aria-live="polite">Четыре тары ждут в кассете у дока за шкафом №1.</p>
+  <canvas role="img" aria-label="Зона выдачи в разрезе. Каретка раскладывает четыре тары по обоим рядам. Следующая таблетка ждёт в боковом кармане. После раскладки пустая кассета уезжает через общий док и уступает место новой." aria-describedby="sort-guided-status"></canvas>
 
   <script>
     (() => {
@@ -92,12 +128,14 @@
       const dimensionOptions = root.querySelector('[data-height-options]');
       const dimensionSelect = root.querySelector('[data-height-scenario]');
       const buttons = [...root.querySelectorAll('[data-tote]')];
+      const stepGroup = root.querySelector('[data-steps]');
+      const stepButtons = [...stepGroup.querySelectorAll('[data-step]')];
       const status = root.querySelector('.sort-status');
       const probe = root.querySelector('.sort-probe');
       const sortingAlt = canvas.getAttribute('aria-label');
       if (!ctx) {
         status.textContent = 'Трёхмерный вид недоступен в этом браузере.';
-        [play, swap, beamRun, dimensions, ...buttons].forEach(button => { button.disabled = true; });
+        [play, swap, beamRun, dimensions, ...buttons, ...stepButtons].forEach(button => { button.disabled = true; });
         return;
       }
 
@@ -209,6 +247,24 @@
         atDock: 35.27, push: 35.54, seated: 36.69, depart: 37.03, done: 38.65,
       };
       const duration = exchange.done;
+      const parcelSteps = [
+        { label: 'Забор', at: 0, preview: 1.27, view: 'dock' },
+        { label: 'Переезд', at: 2.13, preview: 2.68, across: 3.04, view: 'route' },
+        { label: 'Спуск', at: lower, preview: 3.98, view: 'lower' },
+        { label: 'Укладка', at: insert, preview: 4.70, view: 'shelf' },
+      ];
+      const exchangeSteps = [
+        { label: 'В карман', at: exchange.arrival, preview: 20.48, view: 'exchange' },
+        { label: 'Вывоз', at: sortEnd, preview: 31.71, view: 'exchange' },
+        { label: 'К доку', at: exchange.back, preview: 34.05, view: 'exchange' },
+        { label: 'Приём', at: exchange.atDock, preview: 36.08, view: 'exchange' },
+      ];
+      const beamSteps = [
+        { label: 'Спуск', at: beamStart, preview: beamJob.start + 3.97, view: 'lower' },
+        { label: 'Укладка', at: beamJob.start + insert, preview: beamJob.start + 4.55, view: 'shelf' },
+        { label: 'Втягивание', at: beamJob.start + release, preview: beamJob.start + 5.19, view: 'shelf' },
+        { label: 'Под балкой', at: beamJob.start + rise, preview: beamJob.start + 6.12, view: 'beam' },
+      ];
       const bayTurn = Math.PI / 2;
       // The tablet backs into the pocket and waits clear of the single approach.
       const incomingPath = [
@@ -317,7 +373,14 @@
       }
 
       let width = 0, height = 0, camera, palette, font, fontSize;
-      let time = 0, selected = -1, playback = null, resume = null, frame = 0;
+      let time = 0, selected = -1, playback = null, resume = null, frame = 0, guided = false;
+      function guideAt(t) {
+        const job = jobs[Math.min(jobs.length - 1, Math.floor(t / travelTime))];
+        const steps = selected === beamMode ? beamSteps : selected === -2 ? exchangeSteps : parcelSteps;
+        const position = steps === parcelSteps ? t - job.start : t;
+        const index = Math.max(0, steps.findLastIndex(step => step.at <= position));
+        return { job, steps, index };
+      }
       function colours() {
         const style = getComputedStyle(root);
         fontSize = parseFloat(style.getPropertyValue('--font-size-base')) || 14;
@@ -637,29 +700,42 @@
         const assembly = underBeam ? beamAssembly : heightVariants.baseline;
         const scene = sceneAt(t,assembly);
         const { job, local } = scene;
+        const guide = guided ? guideAt(t) : null;
+        const view = guide?.steps[guide.index].view;
         const arrivalFocus = ramp(t,exchange.arrival-.28,exchange.arrival+.34)*(1-ramp(t,exchange.parked+.12,exchange.parked+.62));
         const closeDock = ramp(local,.09,.54)*(1-ramp(local,1.9,2.36));
         const parkedFocus = t >= exchange.parked ? closeDock : 0;
-        const zoomExchange = selected < 0 && !underBeam ? Math.max(arrivalFocus,parkedFocus,ramp(t,sortEnd-.47,sortEnd+.19)) : 0;
-        const zoomDock = closeDock*(1-zoomExchange);
-        const zoomShelf = underBeam ? 1-ramp(local,5.61,5.85)
+        const zoomExchange = view ? Number(view === 'exchange') : selected < 0 && !underBeam
+          ? Math.max(arrivalFocus,parkedFocus,ramp(t,sortEnd-.47,sortEnd+.19)) : 0;
+        const zoomDock = view ? Number(view === 'dock') : closeDock*(1-zoomExchange);
+        const zoomShelf = view ? Number(view === 'lower' || view === 'shelf') : underBeam ? 1-ramp(local,5.61,5.85)
           : ramp(local,3.36,3.98)*(1-ramp(local,5.32,5.88))*(1-zoomExchange);
         const entire = underBeam ? fit([.06,1.84,0],[8.07,3.125,2.84],22,42,
           [[crossX,shortHead.upperRear,2.84]])
           : fit([0,0,0],[8.24,3.13,2.72],30,46,[[.79,-2.65,0],[3.35,-2.08,0],[dockX,pickY-.13,2.70]]);
         const dock = fit([.72,-1.51,.10],[2.10,.41,2.69],55,50);
-        const shelf = fit([job.x-1.08,job.rear-.64,underBeam ? .15 : .26],
-          [job.x+.69,job.rear+.64,underBeam ? 2.78 : 2.68],55,50);
+        const lowY = Math.min(scene.cy,job.shelf) - .29;
+        const highY = Math.max(scene.cy,job.shelf) + .29;
+        const shelf = view && zoomShelf && !underBeam
+          ? fit([job.x-.61,lowY,Math.max(0,job.shelfZ-.40)],
+            [job.x+.65,highY,view === 'lower' ? 2.77 : job.shelfZ+.66],width < 430 ? 34 : 72,50)
+          : fit([job.x-1.08,job.rear-.64,underBeam ? .15 : .26],
+            [job.x+.69,job.rear+.64,underBeam ? 2.78 : 2.68],55,50);
         const exchangeView = fit([.57,-2.62,0],[3.36,-.30,1.86],32,47,
           [[dockX,pickY-.13,2.71],[dockX,.18,0]]);
         camera = entire.map((value,i) => mix(mix(mix(value,dock[i],zoomDock),shelf[i],zoomShelf),exchangeView[i],zoomExchange));
+        if (view === 'route') {
+          camera = job.number > 3
+            ? fit([.03,.04,1.52],[1.42,3.15,2.76],width < 430 ? 35 : 70,54)
+            : fit([dockX-.37,0,1.59],[job.x+.38,1.03,2.76],width < 430 ? 34 : 70,54);
+        }
         ctx.clearRect(0,0,width,height);
         flat(0,0,8,3.125,palette.slab);
         flat(0,1,8,1.125,palette.walk);
         flat(dockX-.55,-2.65,1.10,2.65,palette.slab);
         flat(dockX-.75,pivotY-.75,1.50,1.50,palette.slab);
         flat(pocketX-.625,pivotY-.55,1.25,1.10,palette['wait-bay']);
-        if (!underBeam) arrow([8.22,1.59,.01],[job.x,1.59,.01],palette['walk-line'],[5,4]);
+        if (!view && !underBeam) arrow([8.22,1.59,.01],[job.x,1.59,.01],palette['walk-line'],[5,4]);
         if (t >= exchange.arrival && t < exchange.parked) {
           arrow([dockX-.45,-2.6,.01],[dockX-.45,pivotY,.01],palette['tote-edge'],[4,3]);
           arrow([dockX,pivotY-.5,.01],[pocketX,pivotY-.5,.01],palette['tote-edge'],[4,3]);
@@ -673,6 +749,16 @@
         drawSolids(solidsFor(scene,Math.max(zoomDock,zoomExchange),zoomShelf,assembly));
         if (underBeam) {
           paintBeamRun(scene,zoomShelf);
+        } else if (view === 'route') {
+          const railZ = 2.73;
+          if (job.number > 3) {
+            arrow([crossX,.38,railZ],[crossX,2.69,railZ],palette.mechanism);
+            label([crossX,1.5,railZ],'Переход над торцом',24,-13);
+          } else {
+            arrow([dockX+.23,upperRear+.04,railZ],[job.x-.16,upperRear+.04,railZ],palette.mechanism);
+            label([job.x-.18,upperRear+.04,2.08],'Шкаф №' + job.number,0,11);
+          }
+          label([scene.cx,scene.cy,2.62],'Каретка',0,-15);
         } else if (zoomExchange > .56) {
           label([dockX-.35,dockY+.02,.17],'Док',-14,8);
           label([pocketX+.51,pivotY+.46,0],width < 430 ? 'Карман' : 'Боковой карман',18,13);
@@ -686,13 +772,22 @@
           }
         } else if (zoomDock > .50) {
           label([dockX-.38,dockY-.24,.16], 'Кассета', -24, 11);
+          if (view === 'dock') {
+            const markerX = dockX + .26;
+            arrow([markerX,dockY,scene.fz+.12],[markerX,pickY,scene.fz+.12],palette.mechanism);
+            label([markerX,pickY,scene.fz+.12],'Вилка',23,4);
+          }
           for (const crate of scene.crates) {
             if (crate.state === 'placed') continue;
             label([crate.x,crate.y+.21,crate.z+.13], String(crate.item.order), 1, 0);
           }
         } else if (zoomShelf > .56) {
           label([job.x,job.shelf,job.shelfZ+.30], address(job), -27, -8);
-          if (local >= insert && local < release) {
+          if (view === 'lower') {
+            const markerX = job.x + .28;
+            arrow([markerX,scene.cy,2.34],[markerX,scene.cy,job.shelfZ+.15],palette.mechanism);
+            label([markerX,scene.cy,scene.fz+.10],'Тыльный канал',16,4);
+          } else if (local >= insert && local < release) {
             arrow([job.x+.22,job.rear,job.shelfZ+.235],[job.x+.22,job.shelf,job.shelfZ+.235],palette.mechanism);
           }
         } else {
@@ -767,7 +862,17 @@
         const alt = reading?.alt ?? (showingBeamRun ? beamAlt : sortingAlt);
         if (canvas.getAttribute('aria-label') !== alt) canvas.setAttribute('aria-label',alt);
         if (dimensionOptions.hidden === showingDimensions) dimensionOptions.hidden = !showingDimensions;
-        const caption = playback ? 'Пауза' : resume ? 'Продолжить' : 'Вся партия';
+        if (stepGroup.hidden !== showingDimensions) stepGroup.hidden = showingDimensions;
+        if (!showingDimensions) {
+          const { steps, index } = guideAt(t);
+          stepButtons.forEach((button,i) => {
+            if (button.textContent !== steps[i].label) button.textContent = steps[i].label;
+            if (i === index && !button.hasAttribute('aria-current')) button.setAttribute('aria-current','step');
+            if (i !== index && button.hasAttribute('aria-current')) button.removeAttribute('aria-current');
+          });
+        }
+        const caption = playback ? 'Пауза' : resume ? 'Продолжить'
+          : reduced.matches && guided ? 'Следующий этап' : 'Вся партия';
         if (play.textContent !== caption) play.textContent = caption;
         const swapPressed = String(selected === -2);
         if (swap.getAttribute('aria-pressed') !== swapPressed) swap.setAttribute('aria-pressed',swapPressed);
@@ -786,8 +891,35 @@
         const viewNames = { [beamMode]: 'Ход под балкой', [heightsMode]: 'Высоты', '-2': 'Ожидание и обмен', '-1': 'Вся партия' };
         window.openai?.setWidgetState?.({
           modelContent: { selected: viewNames[selected] ?? address(jobs[selected]), addresses: jobs.map(address) },
-          privateContent: { time, selected, heightVariant },
+          privateContent: { time, selected, heightVariant, guided },
         })?.catch(() => {});
+      }
+
+      function showStep(index, context = guideAt(time)) {
+        const { job, steps } = context;
+        const step = steps[index];
+        if (!step || selected === heightsMode) return;
+        cancelAnimationFrame(frame);
+        playback = null;
+        resume = null;
+        guided = true;
+        time = steps === parcelSteps
+          ? job.start + (job.number > 3 ? step.across ?? step.preview : step.preview)
+          : step.preview;
+        update();
+        remember();
+      }
+
+      function nextStep() {
+        const context = guideAt(time);
+        if (context.index < context.steps.length - 1) {
+          showStep(context.index + 1,context);
+          return;
+        }
+        if (selected === -1) {
+          context.job = jobs[(context.job.index + 1) % jobs.length];
+        }
+        showStep(0,context);
       }
 
       function tick(now) {
@@ -809,6 +941,12 @@
         selected = index;
         time = from;
         resume = null;
+        guided = false;
+        if (reduced.matches) {
+          const context = guideAt(time);
+          showStep(context.index,context);
+          return;
+        }
         playback = { from,end,at:null };
         update();
         frame = requestAnimationFrame(tick);
@@ -827,6 +965,7 @@
       play.addEventListener('click',() => {
         if (playback) pause();
         else if (resume) start(resume.from,resume.end,resume.index);
+        else if (reduced.matches && guided) nextStep();
         else start(0,sortEnd,-1);
       });
       swap.addEventListener('click',() => start(exchange.arrival,duration,-2));
@@ -835,6 +974,7 @@
         cancelAnimationFrame(frame);
         playback = null;
         resume = null;
+        guided = false;
         selected = heightsMode;
         update();
         remember();
@@ -852,6 +992,9 @@
           start(job.start,job.start+5.64,index);
         });
       }
+      for (const button of stepButtons) {
+        button.addEventListener('click',() => showStep(Number(button.dataset.step)));
+      }
 
       function restore(state) {
         const saved = state?.privateContent;
@@ -859,17 +1002,26 @@
         const restoredTime = Math.max(0,Math.min(duration,saved.time));
         const restoredSelection = Number.isInteger(saved.selected) && saved.selected >= beamMode && saved.selected < jobs.length ? saved.selected : -1;
         const restoredVariant = Object.hasOwn(heightVariants,saved.heightVariant) ? saved.heightVariant : heightVariant;
-        if (restoredTime === time && restoredSelection === selected && restoredVariant === heightVariant) return;
+        const restoredGuide = saved.guided === true && restoredSelection !== heightsMode;
+        if (restoredTime === time && restoredSelection === selected && restoredVariant === heightVariant && restoredGuide === guided) return;
         time = restoredTime;
         selected = restoredSelection;
         heightVariant = restoredVariant;
+        guided = restoredGuide;
         dimensionSelect.value = restoredVariant;
         resume = null;
         update();
       }
 
       dark.addEventListener('change',() => { colours(); paint(sampleTime()); });
-      reduced.addEventListener('change',update);
+      reduced.addEventListener('change',() => {
+        if (reduced.matches && playback) {
+          const context = guideAt(time);
+          showStep(context.index,context);
+        } else {
+          update();
+        }
+      });
       addEventListener('openai:set_globals',event => {
         colours();
         restore(event.detail?.globals?.widgetState);

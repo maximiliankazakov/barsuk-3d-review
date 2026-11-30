@@ -1,8 +1,8 @@
 const views = {
-  overhead: ['Один док и верхняя каретка', 'overhead.html', 'Каретка обслуживает оба ряда. Посмотрите режимы «Вся партия», «Ожидание и обмен» и «Ход под балкой».', 'loader', 'Сцена с напольным загрузчиком'],
+  overhead: ['Один док и верхняя каретка', 'overhead.html', 'Выберите этап, чтобы увидеть забор тары, путь каретки и укладку в ячейку крупным планом.', 'loader', 'Сцена с напольным загрузчиком'],
   cassette: ['Выдача прямо из кассеты', 'cassette.html', 'Первый макет. Курьеры забирают тары с фасада. Один задержанный заказ может занять всю кассету.', 'late', 'Если один заказ задержался'],
   fast: ['Один холодильник для быстрой выдачи', 'gallery.html?scene=fast', 'Нужны сигнал о прибытии курьера и свободная ячейка. Остальные заказы идут в основной холодный буфер.'],
-  gallery: ['Все 14 анимаций', 'gallery.html', 'Выберите сценарий. Ход цикла можно перемотать и посмотреть крупным планом.'],
+  gallery: ['Все 14 анимаций', 'gallery.html', 'Выберите сценарий и нажмите на нужный этап. «Весь цикл» запускает анимацию целиком.'],
   loader: ['Сменный стеллаж и напольный загрузчик', 'gallery.html?scene=hybrid', 'Таблетка оставляет стеллаж. Каретка на неподвижной раме переносит тару в ячейку.', 'overhead', 'Версия с верхней кареткой'],
   late: ['Обмен кассет с задержанным заказом', 'gallery.html?scene=cassette-exchange', 'Последний заказ перемещают в адресную резервную ячейку. Пустую кассету вывозят, и док принимает новую.', 'cassette', 'Выдача из кассеты'],
   manual: ['2.2 · Ручная приёмка', 'gallery.html?scene=2.2', 'Сотрудник снимает тару у дока и ставит её в холодильник с фасада.'],
@@ -17,13 +17,33 @@ const note = document.querySelector('#viewer-note');
 const openScene = document.querySelector('#open-scene');
 const relatedScene = document.querySelector('#related-scene');
 const viewer = document.querySelector('#viewer');
+const viewerHeader = viewer.querySelector('.viewer-header');
+const main = viewer.closest('main');
 const fullscreenButton = document.querySelector('[data-fullscreen]');
 const outsideViewer = document.querySelectorAll('.skip, .site-header, .intro, .options');
 const release = document.documentElement.dataset.release;
 const links = document.querySelectorAll('[data-view]');
 let active = 'overhead';
+let sceneURL = frame.src;
 let expanded = false;
 let requestingFullscreen = false;
+
+function fullscreenActive() {
+  return expanded || document.fullscreenElement === viewer;
+}
+
+function updateCanvasSpace() {
+  const root = frame.contentDocument?.documentElement;
+  if (!root || fullscreenActive()) return;
+  const top = frame.getBoundingClientRect().top + window.scrollY;
+  const bottomInset = parseFloat(getComputedStyle(main).paddingBottom) +
+    parseFloat(getComputedStyle(frame).marginBottom) + parseFloat(getComputedStyle(viewer).borderBottomWidth);
+  const available = Math.max(0, Math.floor(window.innerHeight - top - bottomInset));
+  root.style.setProperty('--scene-inline-space', available + 'px');
+  const fitViewport = window.innerWidth >= 900 && available >= 450;
+  root.toggleAttribute('data-scene-size-to-viewport', fitViewport);
+  root.toggleAttribute('data-scene-compact', fitViewport && available < 540);
+}
 
 function activate(key, reveal = false) {
   if (!Object.hasOwn(views, key)) return;
@@ -39,6 +59,7 @@ function activate(key, reveal = false) {
     relatedScene.textContent = relatedLabel;
   }
   url.searchParams.set('embed', '1');
+  sceneURL = url.href;
   frame.title = label;
   if (key !== active) frame.contentWindow.location.replace(url.href);
   active = key;
@@ -53,11 +74,13 @@ function activate(key, reveal = false) {
 }
 
 function updateFullscreen() {
-  const fullscreen = expanded || document.fullscreenElement === viewer;
-  fullscreenButton.textContent = fullscreen ? 'Выйти из полного экрана' : 'На весь экран';
+  const fullscreen = fullscreenActive();
+  fullscreenButton.textContent = fullscreen ? 'Выйти' : 'На весь экран';
+  fullscreenButton.setAttribute('aria-label', fullscreen ? 'Выйти из полного экрана' : 'На весь экран');
   const scene = frame.contentDocument;
   scene?.documentElement?.toggleAttribute('data-scene-fullscreen', fullscreen);
   scene?.addEventListener('keydown', exitExpandedOnEscape);
+  updateCanvasSpace();
 }
 
 function setExpanded(value) {
@@ -109,9 +132,12 @@ fullscreenButton.addEventListener('click', async () => {
 document.addEventListener('fullscreenchange', updateFullscreen);
 document.addEventListener('keydown', exitExpandedOnEscape);
 frame.addEventListener('load', updateFullscreen);
+window.addEventListener('resize', updateCanvasSpace);
+new ResizeObserver(updateCanvasSpace).observe(viewerHeader);
 
 window.addEventListener('message', event => {
-  if (event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.type !== 'barsuk-scene-height') return;
+  if (event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.type !== 'barsuk-scene-height' ||
+    event.data.url !== sceneURL || fullscreenActive()) return;
   const height = event.data.height;
   if (Number.isFinite(height) && height > 80 && height < 3000) {
     frame.style.height = Math.ceil(height) + 'px';

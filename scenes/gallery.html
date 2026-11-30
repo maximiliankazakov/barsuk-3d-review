@@ -7,8 +7,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; object-src 'none'">
   <title>Гипотезы зоны выдачи · Барсук</title>
   <link rel="stylesheet" href="./visualize.css">
-  <link rel="stylesheet" href="./scene-shell.css?v=20261130-7">
-  <script src="./scene-host.js?v=20261130-7"></script>
+  <link rel="stylesheet" href="./scene-shell.css?v=20261130-8">
+  <script src="./scene-host.js?v=20261130-8"></script>
 </head>
 <body>
 <section id="barsuk-concepts-3d" lang="ru" aria-labelledby="barsuk-concepts-title">
@@ -28,6 +28,8 @@
       --dock: color-mix(in srgb, var(--orange) 20%, var(--background));
       --tote: color-mix(in srgb, var(--orange) 73%, var(--background));
       --tote-edge: color-mix(in srgb, var(--orange) 47%, var(--foreground));
+      --buffer-tote: color-mix(in srgb, var(--blue) 72%, var(--background));
+      --buffer-edge: color-mix(in srgb, var(--blue) 49%, var(--foreground));
       --frozen: color-mix(in srgb, var(--purple) 58%, var(--foreground));
       color: var(--foreground);
     }
@@ -48,7 +50,7 @@
     }
     #barsuk-concepts-3d .concepts-probe { position: absolute; visibility: hidden; pointer-events: none; }
     #barsuk-concepts-3d .concepts-controls { margin-top: calc(var(--font-size-base) * .25); gap: calc(var(--font-size-base) * .60); }
-    #barsuk-concepts-3d .concepts-buttons { display: grid; grid-template-columns: 8.8em 7.1em; justify-items: start; align-items: center; }
+    #barsuk-concepts-3d .concepts-buttons { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
     #barsuk-concepts-3d .concepts-progress { display: grid; flex: 1 1 12rem; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: calc(var(--font-size-base) * .6); }
     #barsuk-concepts-3d .concepts-progress input { margin-block: 0; }
     #barsuk-concepts-3d .concepts-status { margin-top: calc(var(--font-size-base) * .35); min-block-size: 2.75em; }
@@ -73,6 +75,9 @@
       #barsuk-concepts-3d .concepts-progress { flex-basis: 100%; }
       #barsuk-concepts-3d[data-guided] .concepts-status { min-block-size: 3.3em; }
     }
+    :root[data-scene-embed] #barsuk-concepts-3d[data-scenario-link] :is(.concepts-choice, .concepts-selected) {
+      display: none;
+    }
   </style>
 
   <h2 id="barsuk-concepts-title">Гипотезы зоны выдачи</h2>
@@ -86,7 +91,7 @@
   <div class="viz-controls concepts-controls" role="group" aria-label="Управление просмотром">
     <div class="concepts-buttons">
       <button class="btn btn-primary" type="button" data-play>Весь цикл</button>
-      <button class="btn" type="button" data-zoom aria-pressed="false">Крупнее</button>
+      <button class="btn" type="button" data-zoom aria-pressed="false">Крупный план</button>
     </div>
     <div class="concepts-progress">
       <label for="barsuk-concept-time">Ход цикла</label>
@@ -138,12 +143,16 @@ const mobileScenes = [
     title: 'Робот с мачтой и двусторонний шкаф',
     area: 'Загрузка с тыла, выдача с фасада',
     stages: [
-      {at: 0, cue: 'Робот везёт тару по служебной стороне'},
-      {at: .36, cue: 'Мачта поднимает тару до уровня полки'},
-      {at: .56, cue: 'Вилка ставит заказ в ячейку с тыла'},
-      {at: .83, cue: 'Курьер подходит к ячейке с фасада'}
+      { at: 0, label: 'Подъезд с тыла', preview: .21, cue: 'Робот везёт тару по служебной стороне к шкафу №2.',
+        view: [[-.26, -1.41, 0], [4.20, .21, 2.12]] },
+      { at: .36, label: 'Подъём к полке', preview: .46, cue: 'Мачта поднимает вилы с тарой до уровня полки.',
+        view: [[2.94, -1.19, 0], [4.28, .52, 2.12]] },
+      { at: .56, label: 'Вилка ставит тару', preview: .67, cue: 'Вилка заводит тару с тыла и опускает её на полку.',
+        view: [[2.94, -1.15, .49], [4.30, 1.08, 1.63]] },
+      { at: .83, label: 'Подход с фасада', preview: .96, cue: 'Вилка отходит. Тара остаётся в ячейке, к которой курьер подходит с фасада.',
+        view: [[2.73, -.20, .06], [5.10, 1.85, 1.87]] }
     ],
-    draw(g, t) {
+    draw(g, t, detail) {
       const cabinetX = 3.63;
       const transitY = -.98;
       const shelfY = .55;
@@ -163,9 +172,8 @@ const mobileScenes = [
       const forkY = g.lerp(y + .095, shelfY, extension * (1 - retraction));
       const courierX = g.lerp(4.97, cabinetX, g.phase(t, .78, 1));
 
-      g.cabinets({highlight: [2], open: [2], alpha: .58, cutout: {number: 2, x: cabinetX, z: shelfZ, half: .22}});
-      g.path([[.26, transitY, .045], [cabinetX, transitY, .045], [cabinetX, -.78, .045]], 'machine');
-      g.path([[4.97, 1.57, .045], [cabinetX, 1.57, .045]], 'walk');
+      g.cabinets({ highlight: [2], open: [2], hide: detail ? [1, 3, 4, 5, 6] : [], alpha: .58,
+        cutout: { number: 2, x: cabinetX, z: detail ? undefined : shelfZ, half: .22 }, detail });
       for (const dx of [-.25, .212]) {
         g.box(cabinetX + dx, .043, .19, .038, .045, 1.87, 'cabinet');
         g.box(cabinetX + dx, .93, .19, .038, .052, 1.87, 'rail', .82);
@@ -176,9 +184,22 @@ const mobileScenes = [
       drawToteMast(g, x, y, 0, forkZ, forkY);
       if (setDown < 1) g.crate(x, forkY, raisedZ);
       else g.crate(cabinetX, shelfY, shelfZ);
-      g.person(courierX, 1.57, 'person', -1);
-      g.label([cabinetX, .58, 2.18], 'Двусторонний шкаф');
-      g.label([x, y - .19, 1.88], 'Мачта на роботе', -10, 8);
+      if (!detail || t >= .83) g.person(courierX, 1.57, 'person', -1);
+      if (t < .36) {
+        g.path([[.32, -1.26, .08], [cabinetX, -1.26, .08], [cabinetX, -.98, .08]], 'tote-edge', [], true);
+        g.label([x, y - .19, 1.88], 'Мачта на роботе', -10, 8);
+      } else if (t < .56) {
+        g.path([[cabinetX + .44, -.72, .38], [cabinetX + .44, -.72, shelfZ + .12]], 'tote-edge', [], true);
+        g.label([x - .28, y, raisedZ + .11], 'Подъём вил', -12, -10);
+      } else if (t < .83) {
+        g.path([[cabinetX + .24, -.69, shelfZ + .15], [cabinetX + .24, shelfY, shelfZ + .15]], 'tote-edge', [], true);
+        g.label([cabinetX - .18, .35, shelfZ + .08], 'Полка шкафа', -16, 9);
+      } else {
+        g.path([[4.97, 1.68, .06], [cabinetX + .22, 1.68, .06]], 'tote-edge', [], true);
+        g.label([cabinetX, shelfY, shelfZ + .14], 'Тара в ячейке', -14, -10);
+        g.label([courierX, 1.57, 1.66], 'Курьер', 14, -8);
+      }
+      if (!detail) g.label([cabinetX, .58, 2.18], 'Двусторонний шкаф');
     }
   },
   {
@@ -187,12 +208,16 @@ const mobileScenes = [
     area: 'Камера вместо обычных холодильников',
     courierAisle: false,
     stages: [
-      {at: 0, cue: 'Робот въезжает через боковую дверь камеры'},
-      {at: .4, cue: 'Робот поднимает тару у нужного места'},
-      {at: .62, cue: 'Вилка ставит тару на открытый стеллаж'},
-      {at: .86, cue: 'Заказ остаётся на полке внутри камеры'}
+      { at: 0, label: 'Въезд в камеру', preview: .17, cue: 'Робот въезжает через боковую дверь камеры и едет к стеллажу.',
+        view: [[-.25, .12, 0], [5.17, 1.63, 2.24]] },
+      { at: .4, label: 'Подъём к стеллажу', preview: .53, cue: 'Робот поднимает тару до выбранного яруса стеллажа.',
+        view: [[3.94, .71, .12], [5.27, 2.21, 2.19]] },
+      { at: .62, label: 'Установка на полку', preview: .73, cue: 'Вилка заводит заказ на открытый стеллаж и опускает тару на полку.',
+        view: [[3.94, .71, .93], [5.28, 2.32, 2.06]] },
+      { at: .86, label: 'Робот освобождает место', preview: .97, cue: 'Робот отъезжает, а заказ остаётся на полке внутри камеры.',
+        view: [[3.04, .65, .06], [5.26, 2.31, 2.15]] }
     ],
-    draw(g, t) {
+    draw(g, t, detail) {
       const bay = 4.61;
       const shelfY = 1.90;
       const shelfZ = 1.39;
@@ -212,13 +237,12 @@ const mobileScenes = [
       g.box(1.14, .15, .014, 6.52, 2.43, .055, 'frozen', .13);
       g.box(1.14, .15, .05, 6.52, .045, 2.11, 'frozen', .18);
       g.box(7.615, .15, .05, .045, 2.43, 2.11, 'frozen', .21);
-      g.box(1.14, 2.535, .05, 6.52, .045, 2.11, 'frozen', .14);
+      g.box(1.14, 2.535, .05, 6.52, .045, detail && t >= .4 ? .12 : 2.11, 'frozen', .14);
       g.box(1.14, .15, .05, .06, .29, 2.11, 'frozen', .35);
       g.box(1.14, 1.34, .05, .06, 1.24, 2.11, 'frozen', .31);
       g.box(1.14, .44, 2.11, .06, .90, .10, 'frozen', .48);
       for (const jamb of [.419, 1.34]) g.box(1.11, jamb, .07, .09, .045, 2.05, 'rail', .76);
       for (const side of [.15, 2.535]) g.box(1.14, side, 2.14, 6.52, .045, .036, 'rail', .58);
-      g.path([[.29, .81, .07], [1.16, .81, .07], [2.46, 1.11, .07], [bay, 1.11, .07]], 'machine');
 
       const levels = [.38, .88, 1.39, 1.88];
       for (const rackX of [2.10, 3.81, 5.52]) {
@@ -243,8 +267,20 @@ const mobileScenes = [
       drawToteMast(g, x, y, .065, forkZ, forkY);
       if (setDown < 1) g.crate(x, forkY, raisedZ);
       else g.crate(bay, shelfY, shelfZ);
-      g.label([5.68, 2.38, 2.31], 'Отдельная холодная камера');
-      g.label([1.15, .87, 2.10], 'Въезд в камеру', -14, 3);
+      if (t < .4) {
+        g.path([[.29, .61, .10], [1.16, .61, .10], [2.46, .88, .10], [bay, .88, .10]], 'tote-edge', [], true);
+        g.label([1.15, .87, 2.10], 'Въезд в камеру', -14, 3);
+      } else if (t < .62) {
+        g.path([[bay + .47, 1.12, .48], [bay + .47, 1.12, shelfZ + .13]], 'tote-edge', [], true);
+        g.label([x - .28, y, raisedZ + .13], 'Подъём вил', -13, -10);
+      } else if (t < .86) {
+        g.path([[bay + .24, 1.20, shelfZ + .17], [bay + .24, shelfY, shelfZ + .17]], 'tote-edge', [], true);
+        g.label([bay, 2.04, shelfZ], 'Полка стеллажа', 14, 9);
+      } else {
+        g.path([[bay, .88, .10], [bay - 1.16, .88, .10]], 'tote-edge', [], true);
+        g.label([bay, shelfY, shelfZ + .17], 'Тара на полке', 10, -9);
+      }
+      if (!detail) g.label([5.68, 2.38, 2.31], 'Отдельная холодная камера');
     }
   },
   {
@@ -252,12 +288,16 @@ const mobileScenes = [
     title: 'Робот с заказами остаётся в холоде',
     area: 'Одна секция становится местом стоянки',
     stages: [
-      {at: 0, cue: 'Таблетка везёт четыре заказа на съёмной стойке'},
-      {at: .32, cue: 'Робот въезжает в охлаждаемую секцию'},
-      {at: .58, cue: 'Партия ждёт курьеров вместе с роботом'},
-      {at: .83, cue: 'Курьер забирает одну тару, остальные остаются'}
+      { at: 0, label: 'Подвезти партию', preview: .18, cue: 'Таблетка везёт четыре заказа на съёмной стойке к холодной секции.',
+        view: [[-.21, -1.65, 0], [2.38, .24, 1.63]] },
+      { at: .32, label: 'Въехать в секцию', preview: .48, cue: 'Робот со стойкой въезжает в охлаждаемую секцию и останавливается.',
+        view: [[.99, -1.59, 0], [2.43, 1.03, 1.82]] },
+      { at: .58, label: 'Ждать в холоде', preview: .65, cue: 'Четыре заказа ждут в охлаждаемой секции вместе с роботом.',
+        view: [[.87, .08, 0], [2.55, 1.13, 1.72]] },
+      { at: .83, label: 'Выдать один заказ', preview: .91, cue: 'Курьер забирает одну тару с фасада. Робот и остальные заказы остаются в холоде.',
+        view: [[1.09, .18, .15], [3.45, 1.86, 1.74]] }
     ],
-    draw(g, t) {
+    draw(g, t, detail) {
       const dockX = 1.72;
       const drive = g.phase(t, 0, .32);
       const enter = g.phase(t, .32, .58);
@@ -266,8 +306,7 @@ const mobileScenes = [
       const x = g.lerp(.28, dockX, drive);
       const y = g.lerp(-1.22, .53, enter);
 
-      g.cabinets({hide: [1], alpha: .56});
-      g.path([[.28, -1.22, .045], [dockX, -1.22, .045], [dockX, .53, .045]], 'machine');
+      if (!detail) g.cabinets({ hide: [1], alpha: .56 });
       g.box(.53, .018, .012, 2.44, .97, .047, 'frozen', .29);
       g.box(.53, .018, .05, .105, .97, 2.08, 'frozen', .64);
       g.box(2.865, .018, .05, .105, .97, 2.08, 'frozen', .64);
@@ -298,10 +337,21 @@ const mobileScenes = [
       g.crate(x + .19 + 1.05 * carriesAway, g.lerp(y, 1.43, pickup), g.lerp(.97, 1.04, pickup));
 
       const courierX = g.lerp(2.80, dockX + .40, g.phase(t, .69, .84)) + 1.05 * carriesAway;
-      g.path([[2.80, 1.48, .05], [dockX + .40, 1.48, .05]], 'walk');
-      g.person(courierX, 1.55, 'person', -1);
-      g.label([dockX, .61, 2.29], 'Холодная секция');
-      g.label([x, y - .25, 1.42], 'Мобильная стойка', 0, 5);
+      if (!detail || t >= .69) g.person(courierX, 1.55, 'person', -1);
+      if (t < .32) {
+        g.path([[.28, -1.49, .08], [dockX, -1.49, .08]], 'tote-edge', [], true);
+        g.label([x, y - .25, 1.42], 'Стойка с заказами', 0, 5);
+      } else if (t < .58) {
+        g.path([[dockX + .47, -1.22, .09], [dockX + .47, .53, .09]], 'tote-edge', [], true);
+        g.label([x, y - .25, 1.42], 'Стойка на роботе', 0, 5);
+      } else if (t < .83) {
+        g.label([dockX, .48, 1.38], 'Заказы ждут в холоде', 0, -10);
+      } else {
+        g.path([[dockX + .43, .53, 1.17], [dockX + .43, 1.43, 1.17], [dockX + 1.22, 1.43, 1.17]], 'tote-edge', [], true);
+        g.label([dockX - .23, .53, 1.16], 'Остальные заказы', -10, -10);
+        g.label([courierX, 1.55, 1.66], 'Курьер', 14, -8);
+      }
+      if (!detail) g.label([dockX, .61, 2.29], 'Холодная секция');
     }
   }
 ];
@@ -415,12 +465,16 @@ const flowScenes = [
     title: 'Таблетка и ручная разгрузка',
     area: 'Внешняя приёмка и служебный обход торца',
     stages: [
-      { at: 0, cue: 'Таблетка везёт партию к внешнему месту ручной приёмки.' },
-      { at: .29, cue: 'Сотрудник снимает одну тару. Таблетке не нужно заходить в проход курьеров.' },
-      { at: .47, cue: 'Сотрудник обходит торец и несёт тару к фасаду шкафа №1.' },
-      { at: .83, cue: 'Сотрудник ставит тару на полку с фасада. Эта операция остаётся ручной.' }
+      { at: 0, label: 'Подъезд к приёмке', preview: .13, cue: 'Таблетка везёт партию к внешнему месту ручной приёмки.',
+        view: [[.17, -1.72, 0], [1.77, -.26, 1.71]] },
+      { at: .29, label: 'Снять тару', preview: .35, cue: 'Сотрудник снимает одну тару с платформы. Таблетка остаётся снаружи.',
+        view: [[.21, -1.45, .03], [1.74, -.45, 1.73]] },
+      { at: .47, label: 'Обойти торец', preview: .61, cue: 'Сотрудник обходит торец и несёт тару к фасаду шкафа №1.',
+        view: [[-.43, -.95, .02], [2.04, 1.65, 1.68]] },
+      { at: .83, label: 'Поставить с фасада', preview: .94, cue: 'Сотрудник ставит тару на полку с фасада. Эта операция остаётся ручной.',
+        view: [[.98, .37, .28], [2.22, 1.75, 1.77]] }
     ],
-    draw(g, t) {
+    draw(g, t, detail) {
       const stopX = 1.23;
       const stopY = -.97;
       const robotY = g.lerp(-1.36, stopY, g.phase(t, 0, .20)) - .37 * g.phase(t, .48, .66);
@@ -436,9 +490,11 @@ const flowScenes = [
       const cargoX = t < .40 ? g.lerp(pickupX, .84, lifted) : workerX + .24;
       const cargoY = t < .40 ? g.lerp(robotY, -.77, lifted) : g.lerp(workerY, .64, onShelf);
       const cargoZ = g.lerp(.24, .985, lifted) - .125 * onShelf;
-      g.cabinets({ highlight: [1], open: [1], alpha: .55 });
+      if (!detail || t >= .47) {
+        g.cabinets({ highlight: [1], open: [1], hide: detail ? [2, 3, 4, 5, 6] : [], alpha: .55,
+          cutout: detail ? { number: 1, x: shelfX, half: .23 } : undefined, detail });
+      }
       g.box(.05, -1.8, 0, 1.68, 1.80, .014, 'dock');
-      g.path([[.60, -.77, .036], [-.21, -.77, .036], [-.21, 1.43, .036], [shelfX - .24, 1.43, .036]], 'person');
       g.tablet(stopX, robotY);
       g.crate(stopX + .17, robotY, .24, 'tote', .48);
       g.box(shelfX - .19, .41, .837, .38, .46, .023, 'slot');
@@ -447,8 +503,21 @@ const flowScenes = [
         g.box(shelfX - .17, cargoY + .105, cargoZ + .042, .08, workerY - cargoY + .02, .055, 'person');
       }
       g.crate(cargoX, cargoY, cargoZ);
-      g.label([stopX + .22, stopY, .27], 'Таблетка', 22, 10);
-      g.label([workerX, workerY, 1.71], 'Сотрудник', -9, -3);
+      if (t < .29) {
+        g.path([[stopX + .42, -1.51, .065], [stopX + .42, -.94, .065]], 'tote-edge', [], true);
+        g.label([stopX + .15, robotY, .34], 'Таблетка', 12, 8);
+      } else if (t < .47) {
+        g.path([[pickupX, stopY - .16, .32], [.85, -.91, 1.10]], 'tote-edge', [], true);
+        g.label([workerX, workerY, 1.65], 'Сотрудник', -10, -5);
+        g.label([stopX + .24, robotY, .32], 'Платформа', 12, 8);
+      } else if (t < .83) {
+        g.path([[.60, -.77, .065], [-.21, -.77, .065], [-.21, 1.43, .065], [shelfX - .24, 1.43, .065]], 'tote-edge', [], true);
+        g.label([workerX, workerY, 1.67], 'Сотрудник с тарой', -10, -7);
+      } else {
+        g.path([[shelfX + .24, 1.43, 1.13], [shelfX + .24, .64, 1.01]], 'tote-edge', [], true);
+        g.label([shelfX - .17, .66, .86], 'Полка с фасада', -10, -7);
+        g.label([workerX, workerY, 1.65], 'Сотрудник', 12, -7);
+      }
     }
   },
   {
@@ -456,12 +525,16 @@ const flowScenes = [
     title: 'Подвесной конвейер от сборки',
     area: 'Показан участок подвесной линии и тыльная подача в шкаф',
     stages: [
-      { at: 0, cue: 'На станции комплектации готовую тару ставят в подвесной держатель.' },
-      { at: .23, cue: 'Держатель поднимает тару на верхнюю линию. Напольный маршрут для перевозки не нужен.' },
-      { at: .59, cue: 'Подвесной держатель доходит до зоны выдачи и опускает тару на приёмный стол.' },
-      { at: .84, cue: 'Роликовая дорожка подаёт тару с приёмника через тыльное окно холодильника.' }
+      { at: 0, label: 'Поднять со сборки', preview: .13, cue: 'На станции сборки подвесной держатель поднимает готовую тару на верхнюю линию.',
+        view: [[.01, -1.05, .52], [1.08, -.21, 2.86]] },
+      { at: .23, label: 'По верхней линии', preview: .41, cue: 'Держатель везёт тару по верхней линии к зоне выдачи.',
+        view: [[.08, -1.03, 1.90], [7.80, -.19, 2.91]] },
+      { at: .59, label: 'Опустить на приёмник', preview: .73, cue: 'Держатель опускает тару на приёмный стол и разжимает опоры.',
+        view: [[6.91, -1.12, .47], [7.95, .20, 2.86]] },
+      { at: .84, label: 'Подать через тыл', preview: .94, cue: 'Роликовая дорожка подаёт тару с приёмника через тыльное окно холодильника.',
+        view: [[6.84, -1.10, .52], [7.99, 1.11, 1.91]] }
     ],
-    draw(g, t) {
+    draw(g, t, detail) {
       const y = -.66;
       const startX = .48;
       const endX = 7.37;
@@ -476,10 +549,12 @@ const flowScenes = [
       const freeRise = g.phase(t, .88, 1);
       const cradleZ = palletZ + .43 * freeRise;
       const transfer = g.phase(t, .88, .98);
-      g.cabinets({ highlight: [3], open: [3], alpha: .54, cutout: { number: 3, x: endX, z: .86, half: .235 } });
+      if (!detail || t >= .59) {
+        g.cabinets({ highlight: [3], open: [3], hide: detail ? [1, 2, 4, 5, 6] : [], alpha: .54,
+          cutout: { number: 3, x: endX, z: detail ? undefined : .86, half: .235 }, detail });
+      }
       g.box(.13, -1.15, 0, 7.56, .94, .014, 'dock', .54);
       g.box(startX - .30, y - .077, railZ, endX - startX + .60, .154, .077, 'rail');
-      g.path([[startX, y, railZ + .12], [endX, y, railZ + .12]], 'machine');
       for (const stationX of [startX, endX]) {
         for (const [dx, dy] of [[-.29, -.23], [.23, -.23], [-.29, .19], [.23, .19]]) {
           g.box(stationX + dx, y + dy, .02, .055, .056, .84, 'metal');
@@ -504,12 +579,24 @@ const flowScenes = [
         const half = rollerY < -.40 ? .10 : .22;
         g.box(endX - half, rollerY, tableZ - .027, half * 2, .027, .027, 'slot');
       }
-      if (t >= .83) g.path([[endX, -.68, tableZ + .218], [endX, .66, tableZ + .218]], 'tote');
       g.crate(x, g.lerp(y, .61, transfer), palletZ);
-      g.person(7.51, 1.55, 'person', -1);
-      g.label([startX, y, .94], 'Сборка', -5, 14);
-      g.label([endX, y, .94], 'Приёмник', -30, 14);
-      g.label([3.80, y, 2.74], 'Подвесная линия', 0, -6);
+      if (!detail) g.person(7.51, 1.55, 'person', -1);
+      if (t < .23) {
+        g.path([[startX + .37, y, tableZ + .12], [startX + .37, y, loadHeight + .12]], 'tote-edge', [], true);
+        g.label([startX, y, .90], 'Стол сборки', -12, 12);
+        g.label([x - .16, y, palletZ + .24], 'Держатель', -10, -9);
+      } else if (t < .59) {
+        g.path([[startX, y, railZ + .17], [endX, y, railZ + .17]], 'tote-edge', [], true);
+        g.label([x, y, railZ + .27], 'Каретка', 0, -9);
+      } else if (t < .84) {
+        g.path([[endX + .36, y, loadHeight + .12], [endX + .36, y, tableZ + .12]], 'tote-edge', [], true);
+        g.label([endX - .21, y, tableZ + .04], 'Приёмный стол', -14, 8);
+        g.label([x - .16, y, palletZ + .24], 'Держатель', -10, -9);
+      } else {
+        g.path([[endX + .23, -.68, tableZ + .18], [endX + .23, .66, tableZ + .18]], 'tote-edge', [], true);
+        g.label([endX - .15, y, tableZ + .07], 'Ролики', -14, 8);
+        g.label([endX, .53, tableZ + .16], 'Тыльное окно', 14, -9);
+      }
     }
   }
 ];
@@ -631,12 +718,16 @@ const pickupScenes = [
     title: 'Выдача прямо из охлаждаемой кассеты',
     area: 'Холодильник · задняя загрузка целой кассеты, поштучная выдача с фасада',
     stages: [
-      { at: 0, cue: 'Четыре заказа стоят в отдельных позициях одной сменной кассеты.' },
-      { at: .31, cue: 'Таблетка отдаёт всю кассету через задний док и освобождает подход.' },
-      { at: .58, cue: 'Курьер подходит с фасада. Он забирает нужную тару, даже если другие заказы ещё в кассете.' },
-      { at: .90, cue: 'Курьер унёс свою тару. Остальные три остаются в кассете в холоде.' },
+      { at: 0, label: 'Подъезд', preview: .21, cue: 'Таблетка везёт кассету с четырьмя заказами к заднему доку.',
+        view: [[-.24, -1.79, 0], [2.15, -.75, 1.44]] },
+      { at: .31, label: 'Кассета в шкаф', preview: .51, cue: 'Док поднимает кассету на направляющие, и она заходит целиком в шкаф №1 с тыла.',
+        view: [[.97, -1.77, .24], [2.17, .95, 1.76]] },
+      { at: .58, label: 'Забор с фасада', preview: .75, cue: 'Курьер вынимает свою тару с фасада. Три других заказа остаются в кассете.',
+        view: [[1.01, .14, .63], [2.71, 1.93, 1.9]] },
+      { at: .82, label: 'Три заказа ждут', preview: .98, cue: 'Курьер ушёл со своим заказом. Три тары остаются в кассете в холоде.',
+        view: [[.98, .12, .68], [2.20, 1.05, 1.79]] },
     ],
-    draw(g, t) {
+    draw(g, t, detail) {
       const { box, crate, tablet, cabinets, label, path, person, phase, lerp } = g;
       const cx = 1.56;
       const arrival = phase(t, .02, .31);
@@ -647,10 +738,13 @@ const pickupScenes = [
       const courierX = lerp(cx + .73, cx + .175, phase(t, .57, .69));
       const depart = phase(t, .77, .96);
       const pickup = phase(t, .69, .78);
-      cabinets({ highlight: [1], open: [1], alpha: .55, cutout: { number: 1, x: cx, half: .39 } });
+      cabinets({ highlight: [1], open: [1], hide: detail ? [2, 3, 4, 5, 6] : [], alpha: .55, detail, cutout: { number: 1, x: cx, half: .39 } });
       box(cx - .44, -1.64, .013, .88, .74, .018, 'dock');
       box(cx - .43, .26, .66, .86, .52, .04, 'slot', .82);
-      path([[cx, -1.35, .13], [cx, .41, .13]], 'machine');
+      if (t < .31) path([[.42, -1.72, .045], [cx, -1.72, .045]], 'machine', [], true);
+      else if (t < .42) path([[cx - .48, -1.31, .28], [cx - .48, -1.31, .75]], 'tote-edge', [], true);
+      else if (t < .58) path([[cx, -1.31, 1.62], [cx, .54, 1.62]], 'tote-edge', [], true);
+      else if (t < .82) path([[cx + .175, .54, 1.33], [cx + .175, 1.40, 1.33]], 'tote-edge', [], true);
       tablet(lerp(inboundX, .07, phase(t, .42, .62)), -1.31);
       if (t < .32) box(inboundX - .265, -1.47, .24, .53, .32, .04, 'rail');
       for (const dx of [-.46,.41]) {
@@ -666,8 +760,9 @@ const pickupScenes = [
       if (t < .69) crate(inboundX + .175, cy, z + .448);
       else crate(lerp(cx + .175, 4.84, depart), lerp(cy, 1.39, pickup), lerp(z + .448, .89, pickup));
       person(lerp(courierX, 5.05, depart), 1.64, 'person', -1);
-      label([cx, -1.27, .57], 'Один док', 0, 10);
-      label([cx, cy, z + .89], 'Кассета на 4 тары', 0, -8);
+      if (t < .58) label([cx, -1.27, .57], 'Задний док', 0, 10);
+      else if (t < .82) label([cx + .175, 1.39, 1.03], 'Забор с фасада', 6, 12);
+      label([cx, cy, z + .89], t >= .82 ? 'Три тары в холоде' : 'Кассета на 4 тары', 0, -8);
     },
   },
   {
@@ -675,12 +770,18 @@ const pickupScenes = [
     title: 'Обмен кассет с задержанным заказом',
     area: 'Холодильник · одна резервная ячейка, тот же док для ввоза и вывоза',
     stages: [
-      { at: 0, cue: 'Один заказ всё ещё в старой кассете. Новая партия ждёт вне проезда к доку.' },
-      { at: .25, cue: 'Последнюю тару переносят в адресную резервную ячейку и обновляют её адрес выдачи.' },
-      { at: .52, cue: 'Вторая таблетка увозит пустую кассету. Новая партия продолжает ждать.' },
-      { at: .75, cue: 'После освобождения дока первая таблетка ставит новую кассету. Задержанный заказ остаётся в холоде.' },
+      { at: 0, label: 'Партия ждёт', preview: .12, cue: 'Один заказ остался в старой кассете. Таблетка с новой партией ждёт сбоку от дока.',
+        view: [[.99, -1.81, 0], [3.99, .88, 1.79]] },
+      { at: .25, label: 'Тара в резерв', preview: .37, cue: 'Сотрудник переносит последнюю тару в резервную ячейку. Курьер получит её новый адрес.',
+        view: [[1.28, .12, .62], [2.99, 1.84, 1.83]] },
+      { at: .49, label: 'Вывоз пустой', preview: .65, cue: 'Вторая таблетка принимает пустую кассету у заднего дока и вывозит её.',
+        view: [[-.44, -1.77, 0], [2.23, .81, 1.79]] },
+      { at: .75, label: 'Подъезд новой', preview: .79, cue: 'Док свободен. Таблетка с новой партией выезжает с площадки ожидания и подъезжает к нему.',
+        view: [[.98, -1.83, 0], [3.96, -.74, 1.48]] },
+      { at: .84, label: 'Новая кассета в шкаф', preview: .96, cue: 'Новая кассета заходит с тыла. Задержанный заказ остаётся в резервной ячейке.',
+        view: [[.96, -1.77, .21], [2.94, .94, 1.79]] },
     ],
-    draw(g, t) {
+    draw(g, t, detail) {
       const { box, crate, tablet, cabinets, label, path, person, phase, lerp } = g;
       const cx = 1.53;
       const reserveX = 2.46;
@@ -697,7 +798,7 @@ const pickupScenes = [
           for (const level of [.028, .448]) crate(x + dx, y, z + level, 'tote', .82);
         }
       }
-      cabinets({ highlight: [1], open: [1], alpha: .61, cutout: { number: 1, x: cx, half: .39 } });
+      cabinets({ highlight: [1], open: [1], hide: detail ? [2, 3, 4, 5, 6] : [], alpha: .61, detail, cutout: { number: 1, x: cx, half: .39 } });
       box(cx - .43, -1.69, .012, .86, .76, .018, 'dock');
       box(2.86, -1.69, .012, .94, .76, .018, 'dock', .68);
       box(reserveX - .183, .32, 1.175, .367, .44, .023, 'slot');
@@ -707,7 +808,10 @@ const pickupScenes = [
         const railZ = t < .75 ? oldZ : zNew;
         box(cx + (dx < 0 ? -.435 : .31), -1.55, railZ - .022, .125, .49, .022, 'machine');
       }
-      path([[.16, -1.31, .035], [cx, -1.31, .035], [cx, .44, .035]], 'machine');
+      if (t >= .25 && t < .49) path([[cx + .175, .53, 1.37], [cx + .175, 1.17, 1.37], [reserveX, 1.17, 1.37], [reserveX, .53, 1.37]], 'tote-edge', [], true);
+      else if (t >= .49 && t < .74) path([[cx, .53, .75], [cx, -1.33, .75], [cx, -1.33, .28], [.14, -1.33, .28]], 'machine', [], true);
+      else if (t >= .75 && t < .84) path([[3.33, -1.72, .05], [cx, -1.72, .05]], 'machine', [], true);
+      else if (t >= .84) path([[cx, -1.33, .28], [cx, -1.33, .75], [cx, .53, .75]], 'tote-edge', [], true);
       const employee = Math.sin(Math.PI * phase(t, .20, .53));
       if (t >= .14 && t <= .58) person(lerp(cx + .31, reserveX, remove), 1.54 - .15 * employee, 'person', -1);
       crate(lerp(cx + .175, reserveX, remove), .53 + .65 * Math.sin(Math.PI * remove), 1.198);
@@ -724,6 +828,7 @@ const pickupScenes = [
       label([cx, -1.35, .47], 'Общий док', 0, 10);
       label([reserveX, .51, 1.40], 'Резервная ячейка', 12, -8);
       if (t < .74) label([3.33, -1.33, 1.2], 'Новая партия ждёт', 10, -9);
+      if (t >= .49 && t < .74) label([oldX, oldY, oldZ + .89], 'Пустая кассета', 0, -8);
     },
   },
   {
@@ -731,12 +836,20 @@ const pickupScenes = [
     title: 'Быстрая выдача при приближении курьера',
     area: 'Операционная гипотеза · сначала сигнал прибытия и свободная ячейка',
     stages: [
-      { at: 0, cue: 'Два заказа готовы. По одному из них курьер уже приближается.' },
-      { at: .28, cue: 'Первый заказ направляется в свободную быструю ячейку. Второй идёт в основной холодный буфер.' },
-      { at: .63, cue: 'Курьер забирает первый заказ с фасада. Он не перекладывается повторно.' },
-      { at: .86, cue: 'Быстрая ячейка освободилась. Второй заказ продолжает ждать в холоде.' },
+      { at: 0, label: 'Сигнал курьера', preview: .21, cue: 'Таблетка везёт два заказа. По одному из них уже пришёл сигнал о приближении курьера.',
+        view: [[-.16, -1.68, 0], [3.56, 1.98, 1.79]] },
+      { at: .25, label: 'Передача в приёмник', preview: .30, cue: 'Таблетка останавливается у дока. Обе тары переходят на общий приёмник с тыла.',
+        view: [[1.05, -1.61, .02], [2.49, -.33, .86]] },
+      { at: .34, label: 'Развести заказы', preview: .42, cue: 'Оранжевая тара идёт в быструю ячейку, синяя — в холодный буфер.',
+        view: [[1.10, -1.06, .09], [4.47, .30, .99]] },
+      { at: .46, label: 'Подать в ячейки', preview: .56, cue: 'Два подъёмника поднимают тары до уровня полок и подают их с тыла в свои ячейки.',
+        view: [[1.15, -.98, .16], [4.42, .86, 1.34]] },
+      { at: .63, label: 'Забор с фасада', preview: .73, cue: 'Курьер забирает первую тару из быстрой ячейки со стороны прохода.',
+        view: [[1.00, .23, .62], [2.40, 1.94, 1.87]] },
+      { at: .81, label: 'Второй заказ ждёт', preview: .98, cue: 'Быстрая ячейка свободна. Второй заказ остаётся в холодном буфере.',
+        view: [[1.12, .22, .65], [4.42, 1.20, 1.46]] },
     ],
-    draw(g, t) {
+    draw(g, t, detail) {
       const { box, crate, tablet, cabinets, label, path, person, phase, lerp } = g;
       const fastX = 1.45;
       const regularX = 4.03;
@@ -753,7 +866,7 @@ const pickupScenes = [
       const delivery = phase(t, .79, 1);
       const tabletX = lerp(.38, dockX, arrive);
       const courierX = lerp(lerp(3.18, fastX + .28, phase(t, .34, .63)), 7.92, delivery);
-      cabinets({ highlight: [1, 2], open: [1, 2], alpha: .46 });
+      cabinets({ highlight: [1, 2], open: [1, 2], hide: detail ? [3, 4, 5, 6] : [], alpha: .46, detail });
       tablet(lerp(tabletX, .12, phase(t, .35, .52)), dockY);
       box(1.25, -.88, .025, 3.04, .52, .215, 'metal', .50);
       box(1.25, -.84, .224, 3.04, .44, .016, 'rail');
@@ -765,15 +878,21 @@ const pickupScenes = [
         for (const dx of [-.255, .205]) box(x + dx, receiverY - .10, .024, .05, .075, 1.11, 'rail', .72);
         box(x - .21, receiverY - .22, cargoZ - .026, .42, .44, .026, 'machine');
         box(x - .22, .34, shelfZ - .027, .44, .46, .027, color);
-        if (index) crate(cargoX, cargoY, cargoZ, 'tote', .73);
+        if (index) crate(cargoX, cargoY, cargoZ, 'buffer-tote');
         else if (t < .99) crate(lerp(cargoX, courierX - .19, pickup), lerp(cargoY, 1.40, pickup), lerp(cargoZ, .91, pickup));
+        const route = index ? 'buffer-edge' : 'tote-edge';
+        if (t >= .25 && t < .34) path([[slotX, dockY, .47], [slotX, receiverY, .47]], route, [], true);
+        else if (t >= .34 && t < .46) path([[slotX, receiverY, .45], [x, receiverY, .45]], route, [], true);
+        else if (t >= .46 && t < .53) path([[x, receiverY, .26], [x, receiverY, shelfZ]], route, [], true);
+        else if (t >= .53 && t < .63) path([[x, receiverY, shelfZ + .18], [x, .57, shelfZ + .18]], route, [], true);
+        else if (!index && t >= .63 && t < .81) path([[x, .57, shelfZ + .18], [x, 1.40, shelfZ + .18]], route, [], true);
       }
-      path([[dockX - .175, receiverY, .27], [fastX, receiverY, .27], [fastX, receiverY, shelfZ], [fastX, .57, shelfZ]], 'tote');
-      path([[dockX + .175, receiverY, .27], [regularX, receiverY, .27], [regularX, receiverY, shelfZ], [regularX, .57, shelfZ]], 'machine');
-      person(courierX, 1.62, 'person', -1);
-      label([fastX, .56, 1.12], 'Быстрая ячейка', -4, -8);
-      label([regularX, .56, 1.12], 'Холодный буфер', 9, -8);
-      if (t < .33) label([3.15, 1.65, 1.67], 'Курьер рядом', 3, -7);
+      if (t < .25) path([[.38, dockY - .34, .06], [dockX, dockY - .34, .06]], 'machine', [], true);
+      if (!detail || t < .25 || (t >= .63 && t < .81)) person(courierX, 1.62, 'person', -1);
+      if (t >= .34) label([fastX, t < .46 ? receiverY : .56, t < .46 ? .46 : 1.12], 'Быстрая ячейка', -4, -8);
+      if (t >= .34 && (t < .63 || t >= .81)) label([regularX, t < .46 ? receiverY : .56, t < .46 ? .46 : 1.12], 'Холодный буфер', 9, -8);
+      if (t < .25) label([courierX, 1.65, 1.67], 'Сигнал курьера', 3, -7);
+      if (t >= .25 && t < .34) label([dockX, receiverY, .44], 'Приёмник', 10, -12);
     },
   },
   {
@@ -781,12 +900,18 @@ const pickupScenes = [
     title: 'Сменная кассета и ручная раскладка',
     area: 'Гипотеза 4 · внешний буфер, сотрудник раскладывает заказы',
     stages: [
-      { at: 0, cue: 'Таблетка привозит четыре тары в сменной кассете к внешнему буферу.' },
-      { at: .28, cue: 'Кассета остаётся на опорах. Таблетка сразу выезжает из-под неё за следующей партией.' },
-      { at: .46, cue: 'Сотрудник берёт первую тару из кассеты и обходит левый торец ряда.' },
-      { at: .81, cue: 'Сотрудник ставит тару с фасада в шкаф №1. Остальные три ждут в кассете.' },
+      { at: 0, label: 'Подвезти кассету', preview: .19, cue: 'Таблетка привозит четыре тары в сменной кассете к внешнему буферу.',
+        view: [[-.21, -1.79, 0], [2.03, -.72, 1.3]] },
+      { at: .28, label: 'Оставить на опорах', preview: .38, cue: 'Кассета садится на опоры. Таблетка выезжает из-под неё за следующей партией.',
+        view: [[-.21, -1.79, 0], [2.03, -.72, 1.3]] },
+      { at: .44, label: 'Снять тару', preview: .49, cue: 'Сотрудник снимает одну тару сбоку от кассеты.',
+        view: [[.91, -1.77, .15], [2.25, -.52, 1.81]] },
+      { at: .53, label: 'Обойти торец', preview: .69, cue: 'Сотрудник несёт тару в обход левого торца, с тыльной стороны к фасаду.',
+        view: [[-.53, -1.51, 0], [1.96, 1.71, 1.86]] },
+      { at: .83, label: 'Поставить с фасада', preview: .92, cue: 'Сотрудник ставит тару в шкаф №1 с фасада. Три других заказа ждут в кассете.',
+        view: [[1.30, .27, .52], [2.53, 1.82, 1.9]] },
     ],
-    draw(g, t) {
+    draw(g, t, detail) {
       const { box, crate, tablet, cabinets, label, path, person, phase, lerp } = g;
       const dockX = 1.44;
       const dockY = -1.31;
@@ -803,7 +928,7 @@ const pickupScenes = [
       const carryingY = staffY - .27 * goAround;
       const turn = phase(t, .65, .72);
       const handsX = staffX + .22 * (1 - 2 * turn) * take * (1 - place);
-      cabinets({ highlight: [1], open: [1], alpha: .46, cutout: { number: 1, x: targetX, z: .86, half: .22 } });
+      cabinets({ highlight: [1], open: [1], hide: detail ? [2, 3, 4, 5, 6] : [], alpha: .46, detail, cutout: { number: 1, x: targetX, z: .86, half: .22 } });
       box(dockX - .48, -1.71, .012, .96, .80, .018, 'dock');
       tablet(lerp(rackX, .10, phase(t, .32, .49)), dockY);
       for (const dx of [-.45, .416]) {
@@ -820,9 +945,13 @@ const pickupScenes = [
       else crate(handsX, lerp(lerp(dockY, carryingY, take), .63, place), lerp(lerp(rackZ + .49, .88, take), .895, place));
       box(targetX - .18, .39, .86, .36, .46, .035, 'slot');
       if (t >= .37) person(staffX, staffY, 'person', turn < .5 ? 1 : -1);
-      path([[dockX + .175, -.75, .03], [-.21, -.75, .03], [-.21, 1.47, .03], [targetX, 1.47, .03]], 'person');
-      label([dockX, dockY, 1.14], 'Кассета на опорах', 0, -8);
-      label([targetX, .64, 1.19], 'Полка размещения', 25, 14);
+      if (t < .28) path([[.38, -1.73, .04], [dockX, -1.73, .04]], 'machine', [], true);
+      else if (t < .44) path([[dockX, -1.73, .04], [.10, -1.73, .04]], 'machine', [], true);
+      else if (t < .53) path([[dockX + .175, dockY, .92], [handsX, -.75, .99]], 'tote-edge', [], true);
+      else if (t < .83) path([[dockX + .175, -.75, .04], [-.21, -.75, .04], [-.21, 1.47, .04], [targetX, 1.47, .04]], 'walk-line', [], true);
+      else path([[targetX, 1.20, 1.05], [targetX, .63, 1.05]], 'tote-edge', [], true);
+      if (t < .83) label([rackX, dockY, 1.14], t < .28 ? 'Сменная кассета' : 'Кассета на опорах', 0, -8);
+      if (t >= .83 || !detail) label([targetX, .64, 1.19], 'Полка шкафа №1', 25, 14);
     },
   },
 ];
@@ -831,12 +960,20 @@ const pickupScenes = [
         title: 'Один док и верхняя каретка на два ряда',
         area: 'Тыльные каналы внутри шкафов, док снаружи',
         stages: [
-          { at: 0, cue: 'У внешнего дока четыре тары. Вилка забирает верхнюю из кассеты за шкафом №1.' },
-          { at: .34, cue: 'Каретка идёт по верхнему рельсу и пересекает левый торец, чтобы попасть ко второму ряду.' },
-          { at: .69, cue: 'Каретка опускает тару в тыльном канале шкафа №5 и подаёт её к фасаду.' },
-          { at: .95, cue: 'Тара осталась на выбранной полке. Вилка опустилась ниже опор и вышла назад.' }
+          { at: 0, label: 'Забор из кассеты', preview: .17, cue: 'Вилка опускается у дока, входит под верхнюю тару и приподнимает её над опорами кассеты.',
+            view: [[.87, -1.49, .47], [1.82, -.15, 2.77]] },
+          { at: .19, label: 'Подъём к рельсу', preview: .30, cue: 'Вилка вытягивает одну тару к себе и поднимает её до транспортной высоты.',
+            view: [[.82, -1.55, .93], [1.84, -.17, 2.77]] },
+          { at: .34, label: 'Через торец', preview: .52, cue: 'Каретка проходит над левым торцом и с первого ряда переходит на второй.',
+            view: [[-.13, -.27, 1.43], [1.78, 3.26, 2.79]] },
+          { at: .56, label: 'Вдоль второго ряда', preview: .63, cue: 'Каретка едет по рельсу второго ряда к тыльному каналу шкафа №5.',
+            view: [[-.08, 2.32, 1.73], [4.44, 3.30, 2.79]] },
+          { at: .69, label: 'Опускание к полке', preview: .74, cue: 'В тыльном канале каретка опускает вилку с тарой до выбранного яруса.',
+            view: [[3.61, 2.21, .58], [4.62, 3.29, 2.77]] },
+          { at: .77, label: 'Тара в ячейке', preview: .93, cue: 'Вилка подаёт тару с тыла на полку, опускается ниже опор и выходит обратно. Тара остаётся в шкафу №5.',
+            view: [[3.60, 2.11, .61], [4.61, 3.25, 1.47]] },
         ],
-        draw(g, t) {
+        draw(g, t, detail) {
           const { box, crate, cabinets, label, path, phase, lerp } = g;
           const dockX = 1.35, dockY = -.57, pickY = -1.18;
           const first = .22, second = 2.905, endX = .25;
@@ -856,7 +993,8 @@ const pickupScenes = [
           const step = next < 0 ? queue.at(-1).slice(1) : queue[next - 1].slice(1)
             .map((v, i) => lerp(v, queue[next][i + 1], phase(t, queue[next - 1][0], queue[next][0])));
           const [x, y, tip, z] = step;
-          cabinets({ highlight: [5], open: [1, 2, 3, 4, 5, 6], alpha: .45, cutout: { number: 5, x: targetX, z: targetZ } });
+          const hide = detail ? (t < .56 ? [2, 3, 5, 6] : [1, 2, 3, 6]) : [];
+          cabinets({ highlight: [5], open: [1, 2, 3, 4, 5, 6], hide, alpha: .45, detail, cutout: { number: 5, x: targetX, z: targetZ } });
           for (const start of [0, 2.685]) box(.52, start, .16, 7.45, .44, .013, 'rail', .47);
           box(dockX - .43, dockY - .25, .012, .86, .50, .02, 'dock');
           box(dockX - .32, dockY - .24, .035, .64, .48, .47, 'dock');
@@ -886,14 +1024,17 @@ const pickupScenes = [
           if (t < grab) crate(dockX, dockY, 1.58);
           else if (t < release) crate(x, tip, z);
           else crate(targetX, targetY, targetZ);
-          path([[dockX, pickY, 2.69], [dockX, first, 2.69], [endX, first, 2.69], [endX, second, 2.69], [targetX, second, 2.69]], 'rail');
-          if (t >= .34 && t < .69) {
-            const previous = t < .415 ? [dockX, pickY] : t < .48 ? [dockX, first] : t < .56 ? [endX, first] : [endX, second];
-            path([[...previous, 2.69], [x, y, 2.69]], 'machine', []);
-          }
-          label([dockX, dockY, 1.86], 'Один док', -27, -26);
-          label([endX, 1.56, 2.69], 'Переход над торцом', -47, -25);
-          if (t >= .69) label([targetX, second, 1.17], 'Тыльный канал', 59, 21);
+          if (!detail) path([[dockX, pickY, 2.69], [dockX, first, 2.69], [endX, first, 2.69], [endX, second, 2.69], [targetX, second, 2.69]], 'rail');
+          if (t < .19) path([[dockX, pickY, 1.63], [dockX, dockY, 1.63]], 'tote-edge', [], true);
+          else if (t < .34) path([[dockX, dockY, 1.82], [dockX, pickY, 1.82], [dockX, pickY, 2.42]], 'tote-edge', [], true);
+          else if (t < .56) path([[dockX, first, 2.70], [endX, first, 2.70], [endX, second, 2.70]], 'machine', [], true);
+          else if (t < .69) path([[endX, second, 2.70], [targetX, second, 2.70]], 'machine', [], true);
+          else if (t < .77) path([[targetX - .21, second, high], [targetX - .21, second, targetZ + .046]], 'tote-edge', [], true);
+          else if (t < .90) path([[targetX, second, 1.09], [targetX, targetY, 1.09]], 'tote-edge', [], true);
+          else if (t < .95) path([[targetX, targetY, .70], [targetX, second, .70]], 'machine', [], true);
+          if (t < .34 || !detail) label([dockX, dockY, 1.86], 'Кассета у дока', -27, -19);
+          if ((t >= .34 && t < .56) || !detail) label([endX, 1.56, 2.69], 'Переход над торцом', -20, -13);
+          if (t >= .69) label([targetX, second, t < .77 ? 1.54 : 1.16], t < .77 ? 'Тыльный канал' : 'Полка шкафа №5', 25, 10);
         }
       };
 
@@ -902,12 +1043,18 @@ const pickupScenes = [
         title: 'Один заказ, охлаждение и заморозка',
         area: 'Две температурные ячейки за одним местом приёмки',
         stages: [
-          { at: 0, cue: 'Охлаждённая и замороженная части одного заказа едут в двух тарах.' },
-          { at: .29, cue: 'Партия доезжает до общей точки приёмки. Каждая тара получает адрес по своему температурному режиму.' },
-          { at: .55, cue: 'Две тары расходятся в отдельные секции. Здесь показана автоматическая подача с тыла.' },
-          { at: .91, cue: 'Курьер видит два адреса выдачи и подходит с фасада. Обе части заказа ждут в своих секциях.' }
+          { at: 0, label: 'Две тары на роботе', preview: .17, cue: 'Две тары одного заказа едут вместе. Оранжевая — охлаждение, фиолетовая — заморозка.',
+            view: [[-.17, -1.62, 0], [2.88, -.22, .97]] },
+          { at: .28, label: 'Общая приёмка', preview: .37, cue: 'Робот отдаёт обе тары на общий приёмник. Каждая получает адрес по температурному режиму.',
+            view: [[1.75, -1.52, .02], [3.01, -.26, .91]] },
+          { at: .45, label: 'Два направления', preview: .54, cue: 'Оранжевая тара уходит к охлаждению, фиолетовая — к заморозке.',
+            view: [[1.48, -1.10, .05], [4.59, -.26, .73]] },
+          { at: .62, label: 'Подача с тыла', preview: .84, cue: 'Подъёмники выводят тары на свои ярусы. Толкатели подают их в ячейки с тыла.',
+            view: [[1.45, -.99, .35], [4.55, 1.04, 1.66]] },
+          { at: .91, label: 'Два адреса выдачи', preview: .98, cue: 'Курьер подходит с фасада. Обе части заказа ждут его в двух температурных ячейках.',
+            view: [[1.43, .24, .59], [4.63, 1.87, 1.95]] },
         ],
-        draw(g, t) {
+        draw(g, t, detail) {
           const { box, crate, tablet, cabinets, label, path, person, phase, lerp } = g;
           const coldX = 1.78, frozenX = 4.18;
           const approachY = -1.13, dockY = -.62, dockZ = .24, shelfY = .67;
@@ -916,7 +1063,7 @@ const pickupScenes = [
           const split = phase(t, .45, .62);
           const rise = phase(t, .62, .77);
           const push = phase(t, .77, .91);
-          cabinets({ highlight: [1, 2], open: [1, 2], alpha: .44 });
+          cabinets({ highlight: [1, 2], open: [1, 2], hide: detail ? [3, 4, 5, 6] : [], alpha: .44, detail });
           tablet(lerp(baseX, .36, phase(t, .46, .67)), approachY);
           box(1.98, -.88, .025, .83, .54, .19, 'dock', .88);
           box(1.47, dockY - .231, dockZ - .028, 3.01, .462, .028, 'rail');
@@ -935,14 +1082,21 @@ const pickupScenes = [
             }
             const barY = dockY - .248 + (shelfY - dockY) * push * (1 - phase(t, .92, 1));
             box(x - .16, barY, cargoZ + .016, .32, .04, .082, index ? 'frozen' : 'machine');
-            path([[2.38 + (index ? .17 : -.17), dockY, .28], [x, dockY, .28], [x, dockY, level], [x, shelfY, level]], color);
+            const route = index ? 'frozen' : 'tote-edge';
+            if (t >= .28 && t < .45) path([[sourceX, approachY, .48], [sourceX, dockY, .48]], route, [], true);
+            else if (t >= .45 && t < .62) path([[sourceX, dockY, .49], [x, dockY, .49]], route, [], true);
+            else if (t >= .62 && t < .77) path([[x, dockY, .27], [x, dockY, level + .13]], route, [], true);
+            else if (t >= .77 && t < .91) path([[x, dockY, level + .20], [x, shelfY, level + .20]], route, [], true);
             crate(cargoX, cargoY, cargoZ, color);
           }
+          if (t < .28) path([[.40, -1.48, .05], [2.38, -1.48, .05]], 'machine', [], true);
           const courierX = lerp(6.72, 3.15, phase(t, .78, 1));
           person(courierX, 1.55, 'person', -1);
-          label([coldX, .57, 2.10], 'Охлаждение', 0, -13);
-          label([frozenX, .57, 2.10], 'Заморозка', 0, -13);
-          if (t < .65) label([2.42, dockY, .55], 'Общая приёмка', 58, -15);
+          if (t >= .45) {
+            label([coldX, t < .77 ? dockY : shelfY, t < .62 ? .49 : 1.10], 'Охлаждение', -9, -11);
+            label([frozenX, t < .77 ? dockY : shelfY, t < .62 ? .49 : 1.49], 'Заморозка', 9, -11);
+          }
+          if (t >= .28 && t < .45) label([2.42, dockY, .55], 'Общая приёмка', 12, -12);
         }
       };
 
@@ -951,12 +1105,16 @@ const pickupScenes = [
         title: 'Мобильный холодильник на таблетке',
         area: 'Эскиз подвижного холодного модуля и отдельного места выдачи',
         stages: [
-          { at: 0, cue: 'Таблетка везёт охлаждаемый модуль с партией готовых заказов.' },
-          { at: .39, cue: 'Модуль паркуется снаружи у сквозного окна вместо части шкафа №1.' },
-          { at: .63, cue: 'Поштучная подача выдаёт тару к фасаду. Остальная партия продолжает ждать в модуле.' },
-          { at: .90, cue: 'Курьер может взять свою тару из окна со стороны прохода. Остальные заказы остаются в холоде.' }
+          { at: 0, label: 'Подъезд модуля', preview: .24, cue: 'Таблетка везёт охлаждаемый модуль с готовыми заказами.',
+            view: [[-.27, -1.83, 0], [2.21, -.72, 1.87]] },
+          { at: .39, label: 'Стыковка с окном', preview: .53, cue: 'Модуль заезжает к задней стороне сквозного окна, которое занимает часть шкафа №1.',
+            view: [[.98, -1.81, 0], [2.31, .68, 1.87]] },
+          { at: .63, label: 'Подача одной тары', preview: .76, cue: 'Толкатель выводит одну тару по направляющим к фасаду. Остальные тары ждут в модуле.',
+            view: [[1.09, -.99, .54], [2.24, .83, 1.53]] },
+          { at: .90, label: 'Забор из окна', preview: .97, cue: 'Курьер берёт готовую тару из окна со стороны прохода. Остальная партия остаётся в холодном модуле.',
+            view: [[1.13, .22, .68], [2.45, 1.77, 1.87]] },
         ],
-        draw(g, t) {
+        draw(g, t, detail) {
           const { box, crate, tablet, cabinets, label, path, person, phase, lerp } = g;
           const dockX = 1.65;
           const x = lerp(.22, dockX, phase(t, 0, .39));
@@ -967,7 +1125,7 @@ const pickupScenes = [
           const readyZ = .97;
           const feedX = x - .17;
           const feedY = lerp(y, .59, feeding);
-          cabinets({ hide: [1], alpha: .46 });
+          if (!detail) cabinets({ hide: [1], alpha: .46 });
           box(.51, .008, .018, 2.48, .98, .134, 'cabinet');
           for (const dx of [-.50, .44]) box(dockX + dx, .07, .15, .06, .90, 1.95, 'rail');
           box(dockX - .50, .92, 2.05, 1, .055, .06, 'rail');
@@ -995,10 +1153,12 @@ const pickupScenes = [
           box(feedX - .15, pusherY, readyZ + .01, .30, .037, .074, 'machine');
           crate(feedX, lerp(feedY, 1.31, collect), lerp(readyZ, .93, collect));
           person(lerp(3.88, 1.76, phase(t, .71, .92)), 1.52, 'person', -1);
-          path([[.23,-1.42,.03],[dockX,-1.42,.03],[dockX,-.62,.03]], 'machine');
-          if (feeding > 0) path([[feedX, y + .32, readyZ + .11], [feedX, .62, readyZ + .11]], 'tote');
-          label([x, y, 1.69], 'Холодный модуль', -16, -11);
-          label([dockX, .82, 1.16], 'Окно выдачи', 34, 16);
+          if (t < .39) path([[.23, -1.79, .04], [dockX, -1.79, .04]], 'machine', [], true);
+          else if (t < .63) path([[dockX - .43, -1.42, .05], [dockX - .43, -.62, .05]], 'machine', [], true);
+          else if (t < .90) path([[feedX, y + .32, readyZ + .21], [feedX, .62, readyZ + .21]], 'tote-edge', [], true);
+          else path([[feedX, .59, readyZ + .21], [feedX, 1.31, readyZ + .21]], 'tote-edge', [], true);
+          if (t < .90 || !detail) label([x, y, t < .63 ? 1.69 : 1.38], 'Холодный модуль', -16, -11);
+          if (t >= .39) label([dockX, .82, 1.16], 'Окно выдачи', 24, 10);
         }
       };
       const root = document.getElementById('barsuk-concepts-3d');
@@ -1016,6 +1176,8 @@ const pickupScenes = [
       const core = [mobileScenes[0], mobileScenes[1], ...flowScenes, pickupScenes[0]];
       const additions = [overheadScene, ...pickupScenes.slice(1), ...mobileScenes.slice(2), mixedScene, mobileColdScene];
       const scenes = new Map([...core, ...additions].map(scene => [scene.id, scene]));
+      const linkedScene = new URLSearchParams(location.search).get('scene');
+      root.toggleAttribute('data-scenario-link', scenes.has(linkedScene));
 
       for (const [name, members] of [['Концепции коллег', core], ['Развитие концепций', additions]]) {
         const group = document.createElement('optgroup');
@@ -1078,17 +1240,17 @@ const pickupScenes = [
         if (w > 0 && d > 0 && h > 0 && opacity > 0) meshes.push({ x, y, z, w, d, h, color, opacity });
       }
       function crate(x, y, z, color = 'tote', opacity = 1) {
-        const trim = color === 'tote' ? 'tote-edge' : color;
+        const trim = color === 'tote' ? 'tote-edge' : color === 'buffer-tote' ? 'buffer-edge' : color;
         box(x - .142, y - .192, z, .284, .384, .022, trim, opacity);
         box(x - .15, y - .20, z + .018, .30, .40, .152, color, opacity);
         box(x - .156, y - .205, z + .168, .312, .410, .022, color, opacity);
         box(x - .128, y - .177, z + .190, .256, .354, .003, trim, opacity * .68);
-        if (color === 'tote' || color === 'frozen') {
+        if (color === 'tote' || color === 'frozen' || color === 'buffer-tote') {
           for (const dx of [-.103, -.052, .05, .102]) {
             box(x + dx, y + .199, z + .035, .011, .003, .10, trim, opacity * .57);
           }
+          cargos.push({ point: [x, y, z + .1], opacity });
         }
-        if (color === 'tote' || color === 'frozen') cargos.push({ point: [x, y, z + .1], opacity });
       }
       function tablet(x, y, opacity = 1) {
         shadows.push([x, y, .52, .36, opacity]);
@@ -1416,7 +1578,7 @@ const pickupScenes = [
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         const style = getComputedStyle(root);
         font = `500 ${Math.max(11, (parseFloat(style.getPropertyValue('--font-size-base')) || 14) * .86)}px ${style.fontFamily}`;
-        const tokens = ['background','foreground','muted-foreground','edge','grid','floor','cabinet','metal','rail','machine','slot','walk','walk-line','person','dock','tote','tote-edge','frozen'];
+        const tokens = ['background','foreground','muted-foreground','edge','grid','floor','cabinet','metal','rail','machine','slot','walk','walk-line','person','dock','tote','tote-edge','buffer-tote','buffer-edge','frozen'];
         palette = {};
         function resolve(property) {
           probe.style.color = property;
@@ -1457,8 +1619,6 @@ const pickupScenes = [
         const guided = Boolean(scene.stages[0].view);
         const areaLabel = guided && zoomed ? scene.area : `Контур 25 м² · ${scene.area}`;
         if (area.textContent !== areaLabel) area.textContent = areaLabel;
-        const zoomLabel = zoomed && !guided ? 'Общий вид' : 'Крупнее';
-        if (zoomButton.textContent !== zoomLabel) zoomButton.textContent = zoomLabel;
         const pressed = String(zoomed);
         if (zoomButton.getAttribute('aria-pressed') !== pressed) zoomButton.setAttribute('aria-pressed', pressed);
         paint();

@@ -7,8 +7,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; object-src 'none'">
   <title>Выдача из сменной кассеты · Барсук</title>
   <link rel="stylesheet" href="./visualize.css">
-  <link rel="stylesheet" href="./scene-shell.css?v=20261130-7">
-  <script src="./scene-host.js?v=20261130-7"></script>
+  <link rel="stylesheet" href="./scene-shell.css?v=20261130-8">
+  <script src="./scene-host.js?v=20261130-8"></script>
 </head>
 <body>
 <section id="barsuk-cassette-3d" aria-labelledby="barsuk-cassette-3d-title">
@@ -49,27 +49,36 @@
       margin-top: calc(var(--font-size-base) * .35);
     }
 
-    #barsuk-cassette-3d .cassette-status {
-      margin-top: calc(var(--font-size-base) * .6);
-      min-block-size: 3em;
+    #barsuk-cassette-3d .cassette-steps {
+      gap: .32rem;
+      margin-top: .45rem;
     }
 
-    @media (max-width: 400px) {
-      #barsuk-cassette-3d .cassette-status { min-block-size: 4.5em; }
+    #barsuk-cassette-3d .cassette-steps [aria-current="step"] {
+      background: var(--accent);
+      color: var(--accent-foreground);
+      border-color: var(--accent-foreground);
+    }
+
+    #barsuk-cassette-3d .cassette-status {
+      margin-top: calc(var(--font-size-base) * .35);
+      min-block-size: 2.7em;
+    }
+
+    @container (max-width: 400px) {
+      #barsuk-cassette-3d .cassette-status { min-block-size: 3.3em; }
     }
   </style>
 
   <h2 id="barsuk-cassette-3d-title">Выдача из сменной кассеты</h2>
   <span class="cassette-colour" aria-hidden="true"></span>
-  <div class="viz-controls cassette-control" aria-label="Показ рабочего цикла">
+  <div class="viz-controls cassette-control" role="group" aria-label="Воспроизведение и масштаб">
     <button class="btn btn-primary" type="button" data-play>Весь цикл</button>
-    <button class="btn" type="button" data-step="load" aria-pressed="false">Загрузка</button>
-    <button class="btn" type="button" data-step="pickup" aria-pressed="false">Выдача</button>
-    <button class="btn" type="button" data-step="wait" aria-pressed="false">Ожидание</button>
-    <button class="btn" type="button" data-step="exchange" aria-pressed="false">Обмен кассет</button>
+    <button class="btn" type="button" data-zoom aria-pressed="true">Крупный план</button>
   </div>
-  <canvas role="img" aria-label="Охлаждаемая секция в разрезе. Загрузка и вывоз кассет с тыла через один док, выдача заказов с фасада. Боковой карман освобождает проезд во время обмена."></canvas>
-  <p class="cassette-status" aria-live="polite">Таблетка везёт к тыльной стороне секции кассету с заказами №1–4.</p>
+  <div class="viz-controls cassette-steps" role="group" aria-label="Этапы работы с кассетой" data-steps></div>
+  <p class="cassette-status" id="cassette-status" role="status">Таблетка везёт к тыльной стороне секции кассету с заказами №1–4.</p>
+  <canvas role="img" aria-label="Охлаждаемая секция в разрезе. Загрузка и вывоз кассет с тыла через один док, выдача заказов с фасада. Боковой карман освобождает проезд во время обмена." aria-describedby="cassette-status"></canvas>
 
   <script>
     (() => {
@@ -79,11 +88,13 @@
       const probe = root.querySelector('.cassette-colour');
       const status = root.querySelector('.cassette-status');
       const play = root.querySelector('[data-play]');
-      const steps = [...root.querySelectorAll('[data-step]')];
+      const zoom = root.querySelector('[data-zoom]');
+      const steps = root.querySelector('[data-steps]');
 
       if (!ctx) {
         status.textContent = 'Трёхмерная схема недоступна в этом браузере.';
-        [play, ...steps].forEach(button => { button.disabled = true; });
+        play.disabled = true;
+        zoom.disabled = true;
         return;
       }
 
@@ -116,12 +127,16 @@
         [exchange.turnOut, pocketX, 0, 0], [exchange.redock, dockX, 0, 0],
         [exchange.depart, dockX, 0, 0], [exchange.done, leftExit, 0, 0],
       ];
-      const stageRanges = {
-        load: [0, arrivals.clear - .02, 2.04],
-        pickup: [arrivals.clear, arrivals.next - .02, 7.09],
-        wait: [arrivals.next, arrivals.wait, arrivals.wait],
-        exchange: [arrivals.wait, exchange.done],
-      };
+      const stages = [
+        { id: 'dock', label: 'К доку', start: 0, preview: .74, view: [[-2.21, -.62, 0], [1.18, .70, 2.12]] },
+        { id: 'load', label: 'Загрузка', start: arrivals.transfer, preview: 2.12, view: [[-1.91, -.60, 0], [1.21, .72, 2.12]] },
+        { id: 'pickup', label: 'Выдача', start: arrivals.clear, preview: 4.60, view: [[.06, -.62, 0], [2.28, .81, 2.12]] },
+        { id: 'wait', label: 'Ожидание', start: arrivals.next, preview: 9.48, view: [[-2.13, -.61, 0], [1.41, .73, 2.12]] },
+        { id: 'pocket', label: 'В карман', start: exchange.lastPickup, preview: 12.94, view: [[-2.28, -.56, 0], [1.77, 1.91, 2.10]] },
+        { id: 'exchange', label: 'Вывоз пустой', start: exchange.parked, preview: 15.02, view: [[-2.97, -.61, 0], [1.15, 1.91, 2.12]] },
+        { id: 'reload', label: 'Новая кассета', start: exchange.laneClear, preview: 20.45, view: [[-2.26, -.60, 0], [1.18, 1.88, 2.12]] },
+      ];
+      const overview = [[leftExit - .46, -.81, 0], [2.28, 1.98, 2.12]];
       const descriptions = [
         [0, 'Таблетка везёт к тыльной стороне секции кассету с заказами №1–4.'],
         [arrivals.transfer, 'Кассета целиком переезжает с таблетки в охлаждаемую секцию.'],
@@ -156,7 +171,7 @@
       };
 
       let width = 0, height = 0, scale = 1, originX = 0, originY = 0, palette, font;
-      let time = 0, view = '', playback = null, frame = 0, resumeTo = 0;
+      let time = 0, activeStep = -1, closeup = true, playback = null, frame = 0, resumeTo = 0;
 
       function ramp(value, start, end) {
         const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
@@ -204,6 +219,21 @@
       function project(point) {
         const [x, y] = world(point);
         return [originX + x * scale, originY + y * scale];
+      }
+
+      function fitCamera(bounds) {
+        const [[minX, minY, minZ], [maxX, maxY, maxZ]] = bounds;
+        const points = [minX, maxX].flatMap(x => [minY, maxY].flatMap(y => [minZ, maxZ].map(z => world([x, y, z]))));
+        const xs = points.map(([x]) => x);
+        const ys = points.map(([, y]) => y);
+        const left = Math.min(...xs), right = Math.max(...xs);
+        const top = Math.min(...ys), bottom = Math.max(...ys);
+        const fit = Math.min((width - 22) / (right - left), (height - 34) / (bottom - top));
+        return [fit, (width - (right + left) * fit) / 2, (height - (top + bottom) * fit) / 2];
+      }
+
+      function displayedTime() {
+        return playback && reducedMotion.matches ? stills.findLast(still => still <= time) : time;
       }
 
       function stroke(points, color, size = 1, dash = []) {
@@ -361,8 +391,16 @@
 
       function paint() {
         if (!width || !height) return;
+        const current = displayedTime();
+        const index = stages.findLastIndex(stage => stage.start <= current);
+        const stage = stages[index];
+        let camera = fitCamera(closeup ? stage.view : overview);
+        if (closeup && playback && !reducedMotion.matches && index > 0 && current < stage.start + .44) {
+          camera = fitCamera(stages[index - 1].view).map((value, i) =>
+            move(value, camera[i], current, stage.start, stage.start + .44));
+        }
+        [scale, originX, originY] = camera;
         ctx.clearRect(0, 0, width, height);
-        const current = playback && reducedMotion.matches ? stills.findLast(still => still <= time) : time;
         const exchanging = current >= exchange.empty;
         floor(-2.54, 1.145, palette.floor);
         floor(-2.31, -.97, palette.pocket, .81, 1.98);
@@ -393,10 +431,27 @@
         for (const [x, y, z, order] of scene.labels) {
           label([x, y, z], String(order), 0, palette.tote);
         }
+        if ((current >= arrivals.transfer && current < arrivals.secured) || (current >= exchange.push && current < exchange.loaded)) {
+          arrow([-.39,.47,.34],[.76,.47,.34],palette['robot-line']);
+        } else if (current >= exchange.pull && current < exchange.collected) {
+          arrow([.66,.47,.34],[-.82,.47,.34],palette.frame);
+        }
+        const pickup = [...pickups].find(([, start]) => current >= start && current < start + extractionTime);
+        if (pickup) {
+          const level = levels[pickup[0] - 1];
+          arrow([1.12,.40,level + .12],[2.08,.40,level + .12],palette['courier-line']);
+        }
         label([.57, -.43, 2.09], width < 470 ? 'Холодная секция' : 'Охлаждаемая секция', -15);
-        label([-.09, .57, 0], 'Док', 13);
-        label([pocketX, 1.98, 0], width < 470 ? 'Карман' : 'Боковой карман', 13);
-        label([1.71, .81, 0], width < 470 ? 'С фасада' : 'Выдача с фасада', 13);
+        if (!closeup || stage.id !== 'pickup') {
+          const receiver = closeup && stage.id === 'load';
+          label([-.12, .55, receiver ? .20 : 0], receiver ? 'Приёмник' : 'Док', 13);
+        }
+        if (!closeup || ['pocket', 'exchange', 'reload'].includes(stage.id)) {
+          label([pocketX, 1.98, 0], width < 470 ? 'Карман' : 'Боковой карман', 13);
+        }
+        if (!closeup || ['pickup', 'wait', 'pocket'].includes(stage.id)) {
+          label([1.71, .81, 0], width < 470 ? 'С фасада' : 'Выдача с фасада', 13);
+        }
       }
 
       function resize() {
@@ -409,33 +464,30 @@
         canvas.height = Math.round(height * ratio);
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
-        const left = world([-2.31, 1.98, 0])[0];
-        const right = world([2.28, -.81, 0])[0];
-        const top = world([-1.93, -.38, 1.94])[1];
-        const bottom = world([2.28, .81, 0])[1];
-        scale = Math.min((width - 20) / (right - left), (height - 49) / (bottom - top));
-        originX = (width - (right + left) * scale) / 2;
-        originY = (height - (top + bottom) * scale) / 2;
         paint();
       }
 
       function update() {
-        const current = playback && reducedMotion.matches ? stills.findLast(still => still <= time) : time;
+        const current = displayedTime();
         const words = descriptions.findLast(([start]) => start <= current)[1];
         if (status.textContent !== words) status.textContent = words;
         const caption = playback ? 'Пауза' : resumeTo > time ? 'Продолжить' : 'Весь цикл';
         if (play.textContent !== caption) play.textContent = caption;
-        for (const button of steps) {
-          const pressed = String(button.dataset.step === view);
-          if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+        const index = stages.findLastIndex(stage => stage.start <= current);
+        if (index !== activeStep) {
+          steps.children[activeStep]?.removeAttribute('aria-current');
+          steps.children[index].setAttribute('aria-current', 'step');
+          activeStep = index;
         }
+        const pressed = String(closeup);
+        if (zoom.getAttribute('aria-pressed') !== pressed) zoom.setAttribute('aria-pressed', pressed);
         paint();
       }
 
       function remember() {
         window.openai?.setWidgetState?.({
-          modelContent: { step: view || 'full', orders: [1, 2, 3, 4, 5, 6, 7, 8] },
-          privateContent: { time, view },
+          modelContent: { step: stages[activeStep].id, orders: [1, 2, 3, 4, 5, 6, 7, 8] },
+          privateContent: { time, closeup },
         })?.catch(() => {});
       }
 
@@ -453,10 +505,9 @@
         update();
       }
 
-      function start(from, end, selected) {
+      function start(from, end) {
         cancelAnimationFrame(frame);
         time = from;
-        view = selected;
         resumeTo = 0;
         playback = { from, end, start: null };
         update();
@@ -474,34 +525,39 @@
 
       play.addEventListener('click', () => {
         if (playback) pause();
-        else if (resumeTo > time) start(time, resumeTo, view);
-        else start(0, exchange.done, '');
+        else if (resumeTo > time) start(time, resumeTo);
+        else start(0, exchange.done);
       });
 
-      for (const button of steps) {
+      zoom.addEventListener('click', () => {
+        closeup = !closeup;
+        update();
+        remember();
+      });
+
+      for (const stage of stages) {
+        const button = document.createElement('button');
+        button.className = 'btn';
+        button.type = 'button';
+        button.dataset.step = stage.id;
+        button.textContent = stage.label;
         button.addEventListener('click', () => {
-          const step = button.dataset.step;
-          const [from, end, still] = stageRanges[step];
-          if (reducedMotion.matches && Number.isFinite(still)) {
-            cancelAnimationFrame(frame);
-            playback = null;
-            resumeTo = 0;
-            time = still;
-            view = step;
-            update();
-            remember();
-          } else {
-            start(from, end, step);
-          }
+          cancelAnimationFrame(frame);
+          playback = null;
+          resumeTo = 0;
+          time = stage.preview;
+          update();
+          remember();
         });
+        steps.append(button);
       }
 
       function restore(state) {
         if (playback) return;
         const saved = state?.privateContent;
         if (!saved || !Number.isFinite(saved.time)) return;
-        view = Object.hasOwn(stageRanges, saved.view) ? saved.view : '';
         time = Math.max(0, Math.min(exchange.done, saved.time));
+        closeup = saved.closeup !== false;
         update();
       }
 
@@ -517,6 +573,7 @@
       restore(window.openai?.widgetState);
       new ResizeObserver(resize).observe(canvas);
       resize();
+      update();
     })();
   </script>
 </section>

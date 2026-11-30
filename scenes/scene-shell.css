@@ -1,6 +1,25 @@
+@import url("../assets/manrope.css");
+
 :root {
   color-scheme: light dark;
   background: var(--background);
+  --font-sans: Manrope, system-ui, sans-serif;
+  --scene-action: light-dark(#176239, #a9e9bd);
+  --scene-action-text: light-dark(#fff, #14291c);
+  --primary: var(--scene-action);
+  --accent: light-dark(#e9f5eb, #20382b);
+  --accent-foreground: var(--scene-action);
+  --ring: var(--scene-action);
+}
+
+.btn-primary,
+.btn:not(.btn-primary, .viz-tile):is([aria-pressed="true"], [aria-selected="true"], .is-selected) {
+  color: var(--scene-action-text);
+  background: var(--scene-action);
+}
+
+.btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--scene-action) 86%, var(--foreground));
 }
 
 html > body {

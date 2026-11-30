@@ -134,6 +134,16 @@ iframe {
 }
 body.viewer-expanded-page { overflow: hidden; }
 
+@media (max-height: 480px) {
+  .viewer:is(:fullscreen, .viewer-expanded) .viewer-header {
+    align-items: center;
+    padding-block: .35rem;
+  }
+  .viewer:is(:fullscreen, .viewer-expanded) .viewer-header h2 { font-size: 1.06rem; }
+  .viewer:is(:fullscreen, .viewer-expanded) .viewer-header p,
+  .viewer:is(:fullscreen, .viewer-expanded) .viewer-header .plain-link { display: none; }
+}
+
 .lower {
   display: grid;
   grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);

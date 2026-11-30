@@ -18,13 +18,19 @@ const note = document.querySelector('#viewer-note');
 const openScene = document.querySelector('#open-scene');
 const relatedScene = document.querySelector('#related-scene');
 const viewer = document.querySelector('#viewer');
+const fullscreenButton = document.querySelector('[data-fullscreen]');
+const outsideViewer = document.querySelectorAll('.skip, .site-header, .intro, .options, .lower');
+const release = document.documentElement.dataset.release;
 const links = document.querySelectorAll('[data-view]');
 let active = 'overhead';
+let expanded = false;
+let requestingFullscreen = false;
 
 function activate(key, reveal = false) {
   if (!Object.hasOwn(views, key)) return;
   const [label, path, description, relatedKey, relatedLabel] = views[key];
   const url = new URL('./scenes/' + path, location.href);
+  url.searchParams.set('v', release);
   title.textContent = label;
   note.textContent = description;
   openScene.href = url.href;
@@ -46,6 +52,64 @@ function activate(key, reveal = false) {
     viewer.scrollIntoView({ block: 'start' });
   }
 }
+
+function updateFullscreen() {
+  const fullscreen = expanded || document.fullscreenElement === viewer;
+  fullscreenButton.textContent = fullscreen ? 'Выйти из полного экрана' : 'На весь экран';
+  const scene = frame.contentDocument;
+  scene?.documentElement?.toggleAttribute('data-scene-fullscreen', fullscreen);
+  scene?.addEventListener('keydown', exitExpandedOnEscape);
+}
+
+function setExpanded(value) {
+  expanded = value;
+  viewer.classList.toggle('viewer-expanded', value);
+  document.body.classList.toggle('viewer-expanded-page', value);
+  if (value) {
+    viewer.setAttribute('role', 'dialog');
+    viewer.setAttribute('aria-modal', 'true');
+  } else {
+    viewer.removeAttribute('role');
+    viewer.removeAttribute('aria-modal');
+  }
+  outsideViewer.forEach(element => { element.inert = value; });
+  updateFullscreen();
+  fullscreenButton.focus({ preventScroll: true });
+}
+
+function exitExpandedOnEscape(event) {
+  if (expanded && event.key === 'Escape' && !event.defaultPrevented) {
+    event.preventDefault();
+    setExpanded(false);
+  }
+}
+
+fullscreenButton.addEventListener('click', async () => {
+  if (requestingFullscreen) return;
+  if (expanded) {
+    setExpanded(false);
+    return;
+  }
+  if (!document.fullscreenEnabled || !viewer.requestFullscreen) {
+    setExpanded(true);
+    return;
+  }
+
+  requestingFullscreen = true;
+  try {
+    if (document.fullscreenElement === viewer) await document.exitFullscreen();
+    else await viewer.requestFullscreen();
+  } catch {
+    if (document.fullscreenElement !== viewer) setExpanded(true);
+  } finally {
+    requestingFullscreen = false;
+    updateFullscreen();
+  }
+});
+
+document.addEventListener('fullscreenchange', updateFullscreen);
+document.addEventListener('keydown', exitExpandedOnEscape);
+frame.addEventListener('load', updateFullscreen);
 
 window.addEventListener('message', event => {
   if (event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.type !== 'barsuk-scene-height') return;

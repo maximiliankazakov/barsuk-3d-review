@@ -134,7 +134,7 @@ iframe {
 }
 body.viewer-expanded-page { overflow: hidden; }
 
-@media (max-height: 480px) {
+@media (max-height: 480px), (max-width: 480px) {
   .viewer:is(:fullscreen, .viewer-expanded) .viewer-header {
     align-items: center;
     padding-block: .35rem;

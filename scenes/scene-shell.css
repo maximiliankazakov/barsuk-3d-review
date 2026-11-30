@@ -101,3 +101,57 @@ html > body {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.scene-reference-toggle.btn {
+  color: var(--accent-foreground);
+  border-color: color-mix(in srgb, var(--accent-foreground) 26%, var(--border));
+  background: var(--accent);
+  font-weight: 700;
+}
+
+.scene-reference-toggle.btn:hover { background: color-mix(in srgb, var(--accent-foreground) 13%, var(--background)); }
+.storage-route + .scene-reference-toggle { margin-block: .35rem; }
+
+.scene-reference-panel {
+  box-sizing: border-box;
+  inset: .6rem 0 auto;
+  width: min(calc(100% - 1rem), 36rem);
+  max-block-size: calc(100dvh - 1.2rem);
+  margin: 0 auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: .85rem;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 .6rem 2rem color-mix(in srgb, var(--foreground) 19%, transparent);
+  text-align: start;
+}
+
+.scene-reference-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  padding: .7rem .95rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+
+.scene-reference-header h2 { margin: 0; font-size: 1.13rem; }
+.scene-reference-panel article { padding: .75rem .95rem .9rem; }
+.scene-reference-panel article + article { border-top: 1px solid var(--border); }
+.scene-reference-panel h3 { margin: 0 0 .26rem; font-size: 1em; line-height: 1.35; }
+.scene-reference-panel p { margin: 0; font-size: .89rem; line-height: 1.46; }
+.scene-reference-panel .scene-reference-links { display: flex; flex-wrap: wrap; gap: .18rem .85rem; margin-top: .45rem; }
+.scene-reference-links a {
+  color: var(--scene-action);
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: .17em;
+}
+.scene-reference-links a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

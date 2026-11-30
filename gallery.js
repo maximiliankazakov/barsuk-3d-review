@@ -45,7 +45,7 @@ function updateCanvasSpace() {
   root.toggleAttribute('data-scene-compact', fitViewport && available < 540);
 }
 
-function activate(key, reveal = false) {
+function activate(key, { reveal = false, focus = false } = {}) {
   if (!Object.hasOwn(views, key)) return;
   const [label, path, description, relatedKey, relatedLabel] = views[key];
   const url = new URL('./scenes/' + path, location.href);
@@ -67,10 +67,8 @@ function activate(key, reveal = false) {
     if (link.dataset.view === key) link.setAttribute('aria-current', 'true');
     else link.removeAttribute('aria-current');
   });
-  if (reveal) {
-    title.focus({ preventScroll: true });
-    viewer.scrollIntoView({ block: 'start' });
-  }
+  if (focus) title.focus({ preventScroll: true });
+  if (reveal) viewer.scrollIntoView({ block: 'start' });
 }
 
 function updateFullscreen() {
@@ -147,14 +145,14 @@ window.addEventListener('message', event => {
 window.addEventListener('hashchange', () => {
   const key = location.hash.slice(1);
   if (!key) activate('overhead');
-  else activate(key, true);
+  else activate(key, { reveal: true, focus: true });
 });
 
 links.forEach(link => link.addEventListener('click', event => {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  if (location.hash === link.hash) activate(link.dataset.view, true);
+  if (location.hash === link.hash) activate(link.dataset.view, { reveal: true, focus: event.detail === 0 });
 }));
 
 const initialView = location.hash.slice(1);
-if (Object.hasOwn(views, initialView)) activate(initialView, true);
+if (Object.hasOwn(views, initialView)) activate(initialView, { reveal: true });
 else activate('overhead');

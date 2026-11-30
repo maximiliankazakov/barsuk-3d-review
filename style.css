@@ -86,7 +86,7 @@ main.shell { padding: .95rem 0 1.25rem; }
   background: var(--selected);
   border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
 }
-.viewer-header h2 { font-size: clamp(1.16rem, 2.05vw, 1.55rem); color: var(--green-deep); }
+.viewer-header h2 { width: fit-content; font-size: clamp(1.16rem, 2.05vw, 1.55rem); color: var(--green-deep); }
 .viewer-header p { margin-top: .22rem; color: var(--muted); font-size: .92rem; text-wrap: pretty; }
 .viewer-links { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .9rem; }
 .plain-link { font-size: .86rem; font-weight: 700; padding-block: .26rem; }

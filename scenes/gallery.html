@@ -1,0 +1,1426 @@
+<!doctype html>
+<html lang="ru" data-scene-page="gallery">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; object-src 'none'">
+  <title>Гипотезы зоны выдачи · Барсук</title>
+  <link rel="stylesheet" href="./visualize.css">
+  <link rel="stylesheet" href="./scene-shell.css">
+  <script src="./scene-host.js"></script>
+</head>
+<body>
+<section id="barsuk-concepts-3d" lang="ru" aria-labelledby="barsuk-concepts-title">
+  <style>
+    #barsuk-concepts-3d {
+      --edge: color-mix(in srgb, var(--foreground) 42%, var(--background));
+      --grid: color-mix(in srgb, var(--foreground) 15%, var(--background));
+      --floor: color-mix(in srgb, var(--foreground) 5%, var(--background));
+      --cabinet: color-mix(in srgb, var(--foreground) 12%, var(--background));
+      --metal: color-mix(in srgb, var(--foreground) 24%, var(--background));
+      --rail: color-mix(in srgb, var(--blue) 31%, var(--background));
+      --machine: color-mix(in srgb, var(--blue) 74%, var(--foreground));
+      --slot: color-mix(in srgb, var(--blue) 48%, var(--background));
+      --walk: color-mix(in srgb, var(--green) 16%, var(--background));
+      --walk-line: color-mix(in srgb, var(--green) 54%, var(--foreground));
+      --person: color-mix(in srgb, var(--green) 63%, var(--foreground));
+      --dock: color-mix(in srgb, var(--orange) 20%, var(--background));
+      --tote: color-mix(in srgb, var(--orange) 73%, var(--background));
+      --tote-edge: color-mix(in srgb, var(--orange) 47%, var(--foreground));
+      --frozen: color-mix(in srgb, var(--purple) 58%, var(--foreground));
+      color: var(--foreground);
+    }
+    #barsuk-concepts-3d .concepts-choice {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      align-items: center;
+      gap: calc(var(--font-size-base) * .6);
+      margin-top: calc(var(--font-size-base) * .65);
+    }
+    #barsuk-concepts-3d .concepts-choice select { min-width: 0; max-width: 100%; }
+    #barsuk-concepts-3d .concepts-selected { display: none; }
+    #barsuk-concepts-3d .concepts-area { margin-top: calc(var(--font-size-base) * .35); min-block-size: 1.45em; white-space: normal; overflow-wrap: anywhere; }
+    #barsuk-concepts-3d .concepts-canvas { display: block; width: 100%; height: clamp(240px, 59cqi, 485px); }
+    #barsuk-concepts-3d { container-type: inline-size; }
+    #barsuk-concepts-3d .concepts-probe { position: absolute; visibility: hidden; pointer-events: none; }
+    #barsuk-concepts-3d .concepts-controls { margin-top: calc(var(--font-size-base) * .25); gap: calc(var(--font-size-base) * .60); }
+    #barsuk-concepts-3d .concepts-buttons { display: grid; grid-template-columns: 8.8em 7.1em; justify-items: start; align-items: center; }
+    #barsuk-concepts-3d .concepts-progress { display: grid; flex: 1 1 12rem; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: calc(var(--font-size-base) * .6); }
+    #barsuk-concepts-3d .concepts-progress input { margin-block: 0; }
+    #barsuk-concepts-3d .concepts-status { margin-top: calc(var(--font-size-base) * .35); min-block-size: 2.75em; }
+    @container (max-width: 460px) {
+      #barsuk-concepts-3d .concepts-choice { grid-template-columns: minmax(0, 1fr); gap: .25em; }
+      #barsuk-concepts-3d .concepts-choice select { width: 100%; }
+      #barsuk-concepts-3d .concepts-selected:not([hidden]) { display: block; margin-top: calc(var(--font-size-base) * .3); }
+      #barsuk-concepts-3d .concepts-progress { flex-basis: 100%; }
+    }
+  </style>
+
+  <h2 id="barsuk-concepts-title">Гипотезы зоны выдачи</h2>
+  <div class="concepts-choice">
+    <label for="barsuk-concept-select" class="form-label">Сценарий</label>
+    <select id="barsuk-concept-select" class="form-select" data-scene></select>
+  </div>
+  <p class="concepts-selected text-small" data-selected hidden></p>
+  <p class="concepts-area text-small" data-area></p>
+  <canvas class="concepts-canvas" role="img" aria-describedby="barsuk-concept-status"></canvas>
+  <span class="concepts-probe" aria-hidden="true"></span>
+  <div class="viz-controls concepts-controls" role="group" aria-label="Управление просмотром">
+    <div class="concepts-buttons">
+      <button class="btn btn-primary" type="button" data-play>Весь цикл</button>
+      <button class="btn" type="button" data-zoom aria-pressed="false">Крупнее</button>
+    </div>
+    <div class="concepts-progress">
+      <label for="barsuk-concept-time">Ход цикла</label>
+      <input class="form-range" id="barsuk-concept-time" type="range" min="0" max="1000" value="0" data-time>
+    </div>
+  </div>
+  <p class="concepts-status" id="barsuk-concept-status" aria-live="polite" data-status></p>
+
+  <script>
+    (() => {
+function drawToteMast(g, x, y, floor, forkZ, forkY) {
+  const mastY = y - .25;
+  const frameTop = floor + 1.98;
+  for (const dx of [-.36, .28]) {
+    for (const dy of [-.29, .20]) g.box(x + dx, y + dy, floor + .015, .08, .09, .108, 'edge');
+  }
+  g.box(x - .50, y - .32, floor + .08, 1, .66, .17, 'machine');
+  g.box(x - .44, y - .28, floor + .25, .88, .56, .055, 'metal');
+  g.box(x - .50, y + .334, floor + .11, 1, .021, .053, 'rail');
+  g.box(x - .125, y + .23, floor + .302, .25, .085, .031, 'edge');
+  for (const dx of [-.32, .265]) {
+    g.box(x + dx, mastY, floor + .305, .055, .10, 1.67, 'rail');
+    g.box(x + dx + .014, mastY + .039, floor + .33, .027, .032, 1.56, 'edge');
+  }
+  g.box(x - .33, mastY - .006, frameTop - .07, .66, .115, .07, 'machine');
+  g.box(x - .075, mastY + .101, floor + .32, .15, .062, .21, 'machine');
+  for (const dx of [-.046, .032]) {
+    g.box(x + dx, mastY + .11, floor + .51, .014, .017, frameTop - floor - .59, 'edge');
+  }
+  g.box(x - .33, mastY + .029, forkZ - .115, .66, .16, .105, 'machine');
+  for (const dx of [-.115, .087]) {
+    g.box(x + dx, y - .09, forkZ - .043, .041, .22, .041, 'machine');
+    g.box(x + dx + .005, y + .06, forkZ - .033, .031, forkY - y + .115, .033, 'rail');
+  }
+}
+
+function drawToteShelf(g, x, y, z, depth) {
+  for (const offset of [-.20, .13]) {
+    g.box(x + offset, y, z - .039, .07, depth, .039, 'slot');
+    g.box(x + offset, y + depth - .018, z, .07, .018, .027, 'rail');
+  }
+}
+
+const mobileScenes = [
+  {
+    id: '1.1',
+    title: 'Робот с мачтой и двусторонний шкаф',
+    area: 'Загрузка с тыла, выдача с фасада',
+    stages: [
+      {at: 0, cue: 'Робот везёт тару по служебной стороне'},
+      {at: .36, cue: 'Мачта поднимает тару до уровня полки'},
+      {at: .56, cue: 'Вилка ставит заказ в ячейку с тыла'},
+      {at: .83, cue: 'Курьер подходит к ячейке с фасада'}
+    ],
+    draw(g, t) {
+      const cabinetX = 3.63;
+      const transitY = -.98;
+      const shelfY = .55;
+      const shelfZ = .86;
+      const arrival = g.phase(t, 0, .36);
+      const lifting = g.phase(t, .36, .56);
+      const extension = g.phase(t, .56, .70);
+      const setDown = g.phase(t, .70, .75);
+      const clearShelf = g.phase(t, .75, .79);
+      const retraction = g.phase(t, .79, .85);
+      const backing = g.phase(t, .85, .93);
+      const departure = g.phase(t, .92, 1);
+      const x = g.lerp(.27, cabinetX, arrival) - .68 * departure;
+      const y = transitY + .19 * g.phase(t, .28, .36) - .18 * backing;
+      const raisedZ = g.lerp(.347, shelfZ + .047, lifting) - .047 * setDown;
+      const forkZ = raisedZ - .065 * clearShelf - .24 * departure;
+      const forkY = g.lerp(y + .095, shelfY, extension * (1 - retraction));
+      const courierX = g.lerp(4.97, cabinetX, g.phase(t, .78, 1));
+
+      g.cabinets({highlight: [2], open: [2], alpha: .58, cutout: {number: 2, x: cabinetX, z: shelfZ, half: .22}});
+      g.path([[.26, transitY, .045], [cabinetX, transitY, .045], [cabinetX, -.78, .045]], 'machine');
+      g.path([[4.97, 1.57, .045], [cabinetX, 1.57, .045]], 'walk');
+      for (const dx of [-.25, .212]) {
+        g.box(cabinetX + dx, .043, .19, .038, .045, 1.87, 'cabinet');
+        g.box(cabinetX + dx, .93, .19, .038, .052, 1.87, 'rail', .82);
+      }
+      g.box(cabinetX - .25, .043, shelfZ + .245, .50, .045, .038, 'cabinet');
+      g.box(cabinetX - .25, .93, shelfZ + .245, .50, .052, .038, 'rail', .82);
+      drawToteShelf(g, cabinetX, .19, shelfZ, .61);
+      drawToteMast(g, x, y, 0, forkZ, forkY);
+      if (setDown < 1) g.crate(x, forkY, raisedZ);
+      else g.crate(cabinetX, shelfY, shelfZ);
+      g.person(courierX, 1.57, 'person', -1);
+      g.label([cabinetX, .58, 2.18], 'Двусторонний шкаф');
+      g.label([x, y - .19, 1.88], 'Мачта на роботе', -10, 8);
+    }
+  },
+  {
+    id: '1.2',
+    title: 'Робот с мачтой в отдельной холодной камере',
+    area: 'Камера вместо обычных холодильников',
+    courierAisle: false,
+    stages: [
+      {at: 0, cue: 'Робот въезжает через боковую дверь камеры'},
+      {at: .4, cue: 'Робот поднимает тару у нужного места'},
+      {at: .62, cue: 'Вилка ставит тару на открытый стеллаж'},
+      {at: .86, cue: 'Заказ остаётся на полке внутри камеры'}
+    ],
+    draw(g, t) {
+      const bay = 4.61;
+      const shelfY = 1.90;
+      const shelfZ = 1.39;
+      const arrival = g.phase(t, 0, .40);
+      const lifting = g.phase(t, .40, .62);
+      const extension = g.phase(t, .62, .75);
+      const setDown = g.phase(t, .75, .79);
+      const clearShelf = g.phase(t, .79, .83);
+      const retraction = g.phase(t, .83, .88);
+      const departure = g.phase(t, .89, 1);
+      const x = g.lerp(.30, bay, arrival) - 1.16 * departure;
+      const y = g.lerp(.81, 1.11, g.phase(t, .20, .39));
+      const raisedZ = g.lerp(.412, shelfZ + .047, lifting) - .047 * setDown;
+      const forkZ = raisedZ - .065 * clearShelf - .34 * departure;
+      const forkY = g.lerp(y + .095, shelfY, extension * (1 - retraction));
+
+      g.box(1.14, .15, .014, 6.52, 2.43, .055, 'frozen', .13);
+      g.box(1.14, .15, .05, 6.52, .045, 2.11, 'frozen', .18);
+      g.box(7.615, .15, .05, .045, 2.43, 2.11, 'frozen', .21);
+      g.box(1.14, 2.535, .05, 6.52, .045, 2.11, 'frozen', .14);
+      g.box(1.14, .15, .05, .06, .29, 2.11, 'frozen', .35);
+      g.box(1.14, 1.34, .05, .06, 1.24, 2.11, 'frozen', .31);
+      g.box(1.14, .44, 2.11, .06, .90, .10, 'frozen', .48);
+      for (const jamb of [.419, 1.34]) g.box(1.11, jamb, .07, .09, .045, 2.05, 'rail', .76);
+      for (const side of [.15, 2.535]) g.box(1.14, side, 2.14, 6.52, .045, .036, 'rail', .58);
+      g.path([[.29, .81, .07], [1.16, .81, .07], [2.46, 1.11, .07], [bay, 1.11, .07]], 'machine');
+
+      const levels = [.38, .88, 1.39, 1.88];
+      for (const rackX of [2.10, 3.81, 5.52]) {
+        for (const postX of [rackX, rackX + 1.56]) {
+          for (const postY of [1.59, 2.20]) {
+            g.box(postX, postY, .07, .047, .047, 1.98, 'rail', .91);
+          }
+        }
+        for (const level of levels) {
+          if (rackX === 3.81 && level === shelfZ) {
+            g.box(rackX, 1.59, level - .04, bay - rackX - .21, .66, .04, 'metal', .76);
+            g.box(bay + .21, 1.59, level - .04, rackX + 1.61 - bay - .21, .66, .04, 'metal', .76);
+          } else {
+            g.box(rackX, 1.59, level - .04, 1.61, .66, .04, 'metal', .72);
+          }
+        }
+      }
+      for (const [stockX, stockZ] of [[2.42, .38], [2.89, .88], [3.38, 1.39], [4.09, .38], [5.10, .88], [5.89, 1.39], [6.44, .88], [6.91, 1.88]]) {
+        g.crate(stockX, 1.90, stockZ, 'metal', .68);
+      }
+      drawToteShelf(g, bay, 1.59, shelfZ, .65);
+      drawToteMast(g, x, y, .065, forkZ, forkY);
+      if (setDown < 1) g.crate(x, forkY, raisedZ);
+      else g.crate(bay, shelfY, shelfZ);
+      g.label([5.68, 2.38, 2.31], 'Отдельная холодная камера');
+      g.label([1.15, .87, 2.10], 'Въезд в камеру', -14, 3);
+    }
+  },
+  {
+    id: 'cold-accumulator',
+    title: 'Робот с заказами остаётся в холоде',
+    area: 'Одна секция становится местом стоянки',
+    stages: [
+      {at: 0, cue: 'Таблетка везёт четыре заказа на съёмной стойке'},
+      {at: .32, cue: 'Робот въезжает в охлаждаемую секцию'},
+      {at: .58, cue: 'Партия ждёт курьеров вместе с роботом'},
+      {at: .83, cue: 'Курьер забирает одну тару, остальные остаются'}
+    ],
+    draw(g, t) {
+      const dockX = 1.72;
+      const drive = g.phase(t, 0, .32);
+      const enter = g.phase(t, .32, .58);
+      const pickup = g.phase(t, .83, .94);
+      const carriesAway = g.phase(t, .94, 1);
+      const x = g.lerp(.28, dockX, drive);
+      const y = g.lerp(-1.22, .53, enter);
+
+      g.cabinets({hide: [1], alpha: .56});
+      g.path([[.28, -1.22, .045], [dockX, -1.22, .045], [dockX, .53, .045]], 'machine');
+      g.box(.53, .018, .012, 2.44, .97, .047, 'frozen', .29);
+      g.box(.53, .018, .05, .105, .97, 2.08, 'frozen', .64);
+      g.box(2.865, .018, .05, .105, .97, 2.08, 'frozen', .64);
+      for (const edgeY of [.018, .92]) g.box(.53, edgeY, 2.09, 2.44, .068, .09, 'rail', .73);
+      for (const edgeX of [.53, 2.89]) g.box(edgeX, .086, 2.09, .08, .834, .09, 'rail', .73);
+      g.box(.63, .90, .05, .62, .075, 2.02, 'frozen', .31);
+      g.box(2.21, .90, .05, .65, .075, 2.02, 'frozen', .31);
+      for (const jamb of [1.22, 2.19]) g.box(jamb, .883, .05, .042, .10, 2.07, 'rail', .86);
+      g.box(1.22, .883, 1.32, 1.012, .10, .041, 'rail', .76);
+      g.box(1.20, .11, .061, 1.04, .80, .021, 'slot', .55);
+      for (const edgeX of [1.20, 2.20]) g.box(edgeX, .14, .08, .033, .67, .061, 'dock');
+      for (const edgeX of [1.24, 2.11]) g.box(edgeX, .80, .08, .073, .049, .10, 'dock');
+      g.tablet(x, y);
+
+      for (const postX of [x - .42, x + .36]) {
+        for (const postY of [y - .30, y + .31]) {
+          g.box(postX, postY, .24, .045, .046, 1.10, 'rail');
+        }
+      }
+      for (const level of [.49, .97]) {
+        g.box(x - .42, y - .32, level - .040, .83, .68, .04, 'metal');
+        g.box(x - .42, y + .34, level - .047, .83, .027, .055, 'machine');
+        g.box(x - .018, y - .30, level, .035, .60, .025, 'rail');
+      }
+      g.crate(x - .20, y, .49, 'metal', .80);
+      g.crate(x + .19, y, .49, 'metal', .80);
+      g.crate(x - .20, y, .97, 'metal', .80);
+      g.crate(x + .19 + 1.05 * carriesAway, g.lerp(y, 1.43, pickup), g.lerp(.97, 1.04, pickup));
+
+      const courierX = g.lerp(2.80, dockX + .40, g.phase(t, .69, .84)) + 1.05 * carriesAway;
+      g.path([[2.80, 1.48, .05], [dockX + .40, 1.48, .05]], 'walk');
+      g.person(courierX, 1.55, 'person', -1);
+      g.label([dockX, .61, 2.29], 'Холодная секция');
+      g.label([x, y - .25, 1.42], 'Мобильная стойка', 0, 5);
+    }
+  }
+];
+const flowScenes = [
+  {
+    id: '2.1',
+    title: 'Таблетка, стационарный лифт и толкатель',
+    area: 'Лифт у тыла шкафа №1',
+    stages: [
+      { at: 0, cue: 'Таблетка привозит готовую тару к приёмнику за шкафом №1.' },
+      { at: .33, cue: 'Приёмник принял тару. Платформа поднимается к выбранному уровню.' },
+      { at: .64, cue: 'Толкатель подаёт тару через тыльное окно на роликовую полку.' },
+      { at: .86, cue: 'Тара стоит на полке. Курьер подходит к ней со стороны общего прохода.' }
+    ],
+    draw(g, t) {
+      const x = 1.67;
+      const rollerY = -.43;
+      const low = .24;
+      const level = 1.26;
+      const tray = g.lerp(low, level, g.phase(t, .33, .61));
+      const robotY = g.lerp(-1.37, -1.00, g.phase(t, 0, .20)) - .37 * g.phase(t, .36, .58);
+      const pull = g.phase(t, .20, .33);
+      const push = g.phase(t, .64, .84);
+      const cargoY = t < .33 ? g.lerp(robotY, rollerY, pull) : g.lerp(rollerY, .62, push);
+      g.cabinets({ highlight: [1], open: [1], alpha: .42, cutout: { number: 1, x, z: 1.24, half: .235 } });
+      g.box(x - .51, -1.80, 0, 1.02, 1.78, .014, 'dock');
+      g.path([[x, -1.55, .035], [x, -.98, .035]], 'machine');
+      for (const supportX of [x - .34, x + .28]) {
+        g.box(supportX, -.57, .02, .06, .14, 2.26, 'metal');
+        g.box(supportX, -.14, .02, .06, .12, 2.26, 'metal');
+        g.box(supportX + .011, -.48, .20, .034, .036, 1.98, 'rail');
+        g.box(supportX - .018, -.518, tray - .105, .096, .146, .13, 'machine');
+      }
+      g.box(x - .35, -.58, 2.25, .71, .56, .07, 'rail');
+      g.box(x - .28, -.64, .05, .56, .52, .065, 'metal');
+      g.box(x - .27, -.66, tray - .075, .54, .54, .048, 'machine');
+      for (let roller = 0; roller < 7; roller++) {
+        const rodY = -.635 + roller * .076;
+        g.box(x - .22, rodY, tray - .018, .44, .023, .018, 'rail');
+      }
+      for (let roller = 0; roller < 12; roller++) {
+        g.box(x - .22, .018 + roller * .073, level - .027, .44, .025, .027, 'slot');
+      }
+      const dockBridge = g.phase(t, .17, .20) * (1 - g.phase(t, .33, .36));
+      g.box(x - .21, -.635 - .15 * dockBridge, low - .026, .42, .15 * dockBridge, .026, 'rail');
+      if (t >= .17 && t < .35) {
+        const hookY = g.lerp(-.76, cargoY + .205, g.phase(t, .17, .20));
+        g.box(x - .016, hookY, low + .006, .032, -.12 - hookY, .025, 'machine');
+        g.box(x - .061, hookY - .018, low + .008, .122, .038, .057, 'machine');
+      }
+      const shelfBridge = g.phase(t, .61, .64) * (1 - g.phase(t, .85, .96));
+      g.box(x - .22, -.19, tray - .026, .44, .22 * shelfBridge, .026, 'rail');
+      const pusherY = -.69 + 1.067 * push * (1 - g.phase(t, .85, .96));
+      g.box(x - .045, -.732, tray + .035, .09, pusherY + .732, .045, 'rail');
+      g.box(x - .17, pusherY, tray + .016, .34, .043, .095, 'machine');
+      g.tablet(x, robotY, .94);
+      g.box(x - .19, robotY - .245, low - .014, .38, .49, .014, 'rail');
+      g.crate(x, cargoY, tray);
+      const courierX = g.lerp(2.92, 1.83, g.phase(t, .78, 1));
+      g.person(courierX, 1.70, 'person', -1);
+      g.label([x, -.56, 2.35], 'Лифт');
+      if (t >= .17 && t < .37) g.label([x, -.70, .41], 'Стык приёмника', -14, -4);
+      g.label([courierX, 1.72, 1.75], 'Курьер', 13, -2);
+    }
+  },
+  {
+    id: '2.2',
+    title: 'Таблетка и ручная разгрузка',
+    area: 'Внешняя приёмка и служебный обход торца',
+    stages: [
+      { at: 0, cue: 'Таблетка везёт партию к внешнему месту ручной приёмки.' },
+      { at: .29, cue: 'Сотрудник снимает одну тару. Таблетке не нужно заходить в проход курьеров.' },
+      { at: .47, cue: 'Сотрудник обходит торец и несёт тару к фасаду шкафа №1.' },
+      { at: .83, cue: 'Сотрудник ставит тару на полку с фасада. Эта операция остаётся ручной.' }
+    ],
+    draw(g, t) {
+      const stopX = 1.23;
+      const stopY = -.97;
+      const robotY = g.lerp(-1.36, stopY, g.phase(t, 0, .20)) - .37 * g.phase(t, .48, .66);
+      const pickupX = stopX - .17;
+      const shelfX = 1.72;
+      const atEnd = g.phase(t, .40, .51);
+      const alongEnd = g.phase(t, .51, .68);
+      const toCabinet = g.phase(t, .68, .84);
+      const workerX = t < .51 ? g.lerp(.60, -.21, atEnd) : g.lerp(-.21, shelfX - .24, toCabinet);
+      const workerY = g.lerp(-.77, 1.43, alongEnd);
+      const onShelf = g.phase(t, .85, .99);
+      const lifted = g.phase(t, .27, .40);
+      const cargoX = t < .40 ? g.lerp(pickupX, .84, lifted) : workerX + .24;
+      const cargoY = t < .40 ? g.lerp(robotY, -.77, lifted) : g.lerp(workerY, .64, onShelf);
+      const cargoZ = g.lerp(.24, .985, lifted) - .125 * onShelf;
+      g.cabinets({ highlight: [1], open: [1], alpha: .55 });
+      g.box(.05, -1.8, 0, 1.68, 1.80, .014, 'dock');
+      g.path([[.60, -.77, .036], [-.21, -.77, .036], [-.21, 1.43, .036], [shelfX - .24, 1.43, .036]], 'person');
+      g.tablet(stopX, robotY);
+      g.crate(stopX + .17, robotY, .24, 'tote', .48);
+      g.box(shelfX - .19, .41, .837, .38, .46, .023, 'slot');
+      g.person(workerX, workerY, 'person', 1);
+      if (t >= .85 && t < .99) {
+        g.box(shelfX - .17, cargoY + .105, cargoZ + .042, .08, workerY - cargoY + .02, .055, 'person');
+      }
+      g.crate(cargoX, cargoY, cargoZ);
+      g.label([stopX + .22, stopY, .27], 'Таблетка', 22, 10);
+      g.label([workerX, workerY, 1.71], 'Сотрудник', -9, -3);
+    }
+  },
+  {
+    id: '3',
+    title: 'Подвесной конвейер от сборки',
+    area: 'Показан участок подвесной линии и тыльная подача в шкаф',
+    stages: [
+      { at: 0, cue: 'На станции комплектации готовую тару ставят в подвесной держатель.' },
+      { at: .23, cue: 'Держатель поднимает тару на верхнюю линию. Напольный маршрут для перевозки не нужен.' },
+      { at: .59, cue: 'Подвесной держатель доходит до зоны выдачи и опускает тару на приёмный стол.' },
+      { at: .84, cue: 'Роликовая дорожка подаёт тару с приёмника через тыльное окно холодильника.' }
+    ],
+    draw(g, t) {
+      const y = -.66;
+      const startX = .48;
+      const endX = 7.37;
+      const railZ = 2.60;
+      const tableZ = .86;
+      const loadHeight = 2.24;
+      const x = g.lerp(startX, endX, g.phase(t, .23, .59));
+      const lift = g.phase(t, .04, .21);
+      const lower = g.phase(t, .62, .83);
+      const palletZ = g.lerp(tableZ, loadHeight, lift) - (loadHeight - tableZ) * lower;
+      const loosen = g.phase(t, .83, .88);
+      const freeRise = g.phase(t, .88, 1);
+      const cradleZ = palletZ + .43 * freeRise;
+      const transfer = g.phase(t, .88, .98);
+      g.cabinets({ highlight: [3], open: [3], alpha: .54, cutout: { number: 3, x: endX, z: .86, half: .235 } });
+      g.box(.13, -1.15, 0, 7.56, .94, .014, 'dock', .54);
+      g.box(startX - .30, y - .077, railZ, endX - startX + .60, .154, .077, 'rail');
+      g.path([[startX, y, railZ + .12], [endX, y, railZ + .12]], 'machine');
+      for (const stationX of [startX, endX]) {
+        for (const [dx, dy] of [[-.29, -.23], [.23, -.23], [-.29, .19], [.23, .19]]) {
+          g.box(stationX + dx, y + dy, .02, .055, .056, .84, 'metal');
+        }
+        g.box(stationX - .32, y - .26, tableZ - .090, .64, .52, .050, 'dock');
+        g.box(stationX - .36, y + .19, .02, .061, .061, railZ + .06, 'metal');
+      }
+      g.box(startX - .10, y - .26, tableZ - .036, .20, .52, .036, 'rail');
+      g.box(x - .21, y - .106, railZ - .052, .42, .212, .096, 'machine');
+      g.box(x - .10, y - .115, railZ + .009, .20, .23, .046, 'metal');
+      const armSpan = .170 + .075 * loosen;
+      for (const direction of [-1, 1]) {
+        const armX = x + direction * armSpan;
+        const tineX = direction < 0 ? armX : armX - .043;
+        for (const dy of [-.185, .14]) {
+          g.box(armX - .014, y + dy, cradleZ - .025, .028, .036, railZ - cradleZ - .01, 'machine');
+        }
+        g.box(tineX, y - .23, cradleZ - .029, .043, .46, .029, 'machine');
+      }
+      for (let roller = 0; roller < 22; roller++) {
+        const rollerY = -.88 + roller * .079;
+        const half = rollerY < -.40 ? .10 : .22;
+        g.box(endX - half, rollerY, tableZ - .027, half * 2, .027, .027, 'slot');
+      }
+      if (t >= .83) g.path([[endX, -.68, tableZ + .218], [endX, .66, tableZ + .218]], 'tote');
+      g.crate(x, g.lerp(y, .61, transfer), palletZ);
+      g.person(7.51, 1.55, 'person', -1);
+      g.label([startX, y, .94], 'Сборка', -5, 14);
+      g.label([endX, y, .94], 'Приёмник', -30, 14);
+      g.label([3.80, y, 2.74], 'Подвесная линия', 0, -6);
+    }
+  }
+];
+function cassetteFrame(box, x, y, z, opacity = 1) {
+  for (const dx of [-.36, .33]) {
+    for (const dy of [-.235, .205]) {
+      box(x + dx, y + dy, z - .014, .03, .03, .864, 'metal', opacity);
+    }
+  }
+  for (const level of [0, .42]) {
+    box(x - .36, y - .235, z + level, .72, .47, .028, 'metal', opacity);
+    box(x - .36, y + .228, z + level - .018, .72, .021, .05, 'rail', opacity);
+    box(x - .013, y - .233, z + level + .028, .026, .36, .033, 'metal', opacity);
+  }
+  for (const dy of [-.235, .205]) {
+    box(x - .36, y + dy, z + .82, .72, .03, .03, 'metal', opacity);
+  }
+}
+
+const pickupScenes = [
+  {
+    id: 'hybrid',
+    title: 'Сменный стеллаж и второй загрузчик',
+    area: 'Гипотеза 4 · таблетка оставляет партию, загрузчик раскладывает тару по одной',
+    stages: [
+      { at: 0, cue: 'Таблетка везёт к холодильнику сменный стеллаж с четырьмя заказами.' },
+      { at: .28, cue: 'Стеллаж остаётся на опорах приёмника. Таблетка выезжает из-под него.' },
+      { at: .52, cue: 'Второй загрузчик забирает одну тару и выполняет адресную укладку. Три тары ждут в стеллаже.' },
+      { at: .92, cue: 'Первая тара на полке, три остаются в приёмнике. На пилоте эту перекладку может делать сотрудник.' },
+    ],
+    draw(g, t) {
+      const { box, crate, tablet, cabinets, label, path, phase, lerp } = g;
+      const x = lerp(.42, 1.54, phase(t, .03, .28));
+      const y = -1.32;
+      const stand = lerp(.28, .25, phase(t, .28, .34));
+      const targetX = 2.18;
+      cabinets({ highlight: [1], open: [1], alpha: .62, cutout: { number: 1, x: targetX, z: 1.24, half: .18 } });
+      box(1.13, -1.68, .011, .82, .72, .017, 'dock');
+      path([[.42, y, .03], [1.54, y, .03]], 'machine');
+      const robotX = lerp(x, .12, phase(t, .35, .56));
+      tablet(robotX, y);
+      if (t < .35) box(robotX - .27, y - .17, .24, .54, .34, stand - .24, 'rail');
+      for (const dy of [-.352, .308]) {
+        for (const dx of [-.31, .29]) box(1.54 + dx, y + dy, .028, .044, .044, .222, 'rail');
+        box(1.18, y + (dy < 0 ? -.352 : .219), .24, .72, .133, .01, 'rail');
+      }
+      for (const dx of [-.35, .32]) {
+        for (const dy of [-.25, .22]) {
+          box(x + dx, y + dy, stand, .033, .033, .81, 'metal');
+        }
+      }
+      box(x - .35, y - .25, stand + .04, .70, .50, .03, 'metal');
+      box(x - .35, y - .25, stand + .46, .35, .50, .03, 'metal');
+      for (const dx of [.005, .255]) box(x + dx, y - .25, stand + .46, .055, .50, .03, 'metal');
+      crate(x - .171, y, stand + .07, 'tote', .65);
+      crate(x + .171, y, stand + .07, 'tote', .65);
+      crate(x - .171, y, stand + .49, 'tote', .65);
+
+      const extract = phase(t, .52, .62);
+      const lift = phase(t, .62, .71);
+      const move = phase(t, .66, .75);
+      const extend = phase(t, .75, .89);
+      const seat = phase(t, .89, .92);
+      const retreat = phase(t, .92, .99);
+      const carryX = lerp(x + .171, targetX, move);
+      const carryY = lerp(lerp(y, -.51, extract), .60, extend);
+      const carryZ = lerp(stand + .49, 1.28, lift) - .04 * seat;
+      const acquire = phase(t, .43, .52);
+      const forkY = t < .52 ? lerp(-.49, y, acquire) : lerp(carryY, -.46, retreat);
+      const forkZ = carryZ - .029 - .03 * retreat;
+      box(2.66, -.57, .04, .055, .075, 1.73, 'rail');
+      box(1.62, -.55, 1.71, 1.09, .045, .046, 'rail');
+      box(carryX - .09, -.57, forkZ - .08, .18, .12, .18, 'rail');
+      for (const dx of [-.105,.075]) {
+        box(carryX + dx, -.555, forkZ + .085, .030, .035, 1.71 - forkZ, 'metal');
+      }
+      if (t >= .43) {
+        const forkStart = Math.min(forkY - .16, -.49);
+        const forkEnd = Math.max(forkY + .15, -.49);
+        for (const offset of [-.095, .068]) box(carryX + offset, forkStart, forkZ, .027, forkEnd - forkStart, .027, 'machine');
+      }
+      for (const dx of [-.172,.126]) box(targetX + dx, .37, 1.215, .046, .46, .025, 'slot');
+      crate(carryX, carryY, carryZ);
+      label([1.55, y, 1.15], 'Оставить весь стеллаж', 0, -10);
+      label([2.61, -.52, 1.73], 'Загрузчик', 12, -8);
+    },
+  },
+  {
+    id: 'cassette',
+    title: 'Выдача прямо из охлаждаемой кассеты',
+    area: 'Холодильник · задняя загрузка целой кассеты, поштучная выдача с фасада',
+    stages: [
+      { at: 0, cue: 'Четыре заказа стоят в отдельных позициях одной сменной кассеты.' },
+      { at: .31, cue: 'Таблетка отдаёт всю кассету через задний док и освобождает подход.' },
+      { at: .58, cue: 'Курьер подходит с фасада. Он забирает нужную тару, даже если другие заказы ещё в кассете.' },
+      { at: .90, cue: 'Курьер унёс свою тару. Остальные три остаются в кассете в холоде.' },
+    ],
+    draw(g, t) {
+      const { box, crate, tablet, cabinets, label, path, person, phase, lerp } = g;
+      const cx = 1.56;
+      const arrival = phase(t, .02, .31);
+      const transfer = phase(t, .42, .58);
+      const inboundX = lerp(.42, cx, arrival);
+      const cy = lerp(-1.31, .54, transfer);
+      const z = lerp(.28, .75, phase(t, .32, .42));
+      const courierX = lerp(cx + .73, cx + .175, phase(t, .57, .69));
+      const depart = phase(t, .77, .96);
+      const pickup = phase(t, .69, .78);
+      cabinets({ highlight: [1], open: [1], alpha: .55, cutout: { number: 1, x: cx, half: .39 } });
+      box(cx - .44, -1.64, .013, .88, .74, .018, 'dock');
+      box(cx - .43, .26, .66, .86, .52, .04, 'slot', .82);
+      path([[cx, -1.35, .13], [cx, .41, .13]], 'machine');
+      tablet(lerp(inboundX, .07, phase(t, .42, .62)), -1.31);
+      if (t < .32) box(inboundX - .265, -1.47, .24, .53, .32, .04, 'rail');
+      for (const dx of [-.46,.41]) {
+        for (const supportY of [-1.57,-1.05,-.28]) box(cx + dx, supportY, .025, .05, .06, .73, 'rail');
+        box(cx + (dx < 0 ? -.41 : .29), -1.62, .716, .12, 2.42, .026, 'rail', .94);
+        const lowerRail = lerp(.265, .742, phase(t, .32, .42));
+        box(cx + (dx < 0 ? -.45 : .31), -1.56, lowerRail - .018, .14, .55, .026, 'machine');
+      }
+      cassetteFrame(box, inboundX, cy, z);
+      crate(inboundX - .175, cy, z + .028, 'tote', .76);
+      crate(inboundX + .175, cy, z + .028, 'tote', .76);
+      crate(inboundX - .175, cy, z + .448, 'tote', .76);
+      if (t < .69) crate(inboundX + .175, cy, z + .448);
+      else crate(lerp(cx + .175, 4.84, depart), lerp(cy, 1.39, pickup), lerp(z + .448, .89, pickup));
+      person(lerp(courierX, 5.05, depart), 1.64, 'person', -1);
+      label([cx, -1.27, .57], 'Один док', 0, 10);
+      label([cx, cy, z + .89], 'Кассета на 4 тары', 0, -8);
+    },
+  },
+  {
+    id: 'cassette-exchange',
+    title: 'Обмен кассет с задержанным заказом',
+    area: 'Холодильник · одна резервная ячейка, тот же док для ввоза и вывоза',
+    stages: [
+      { at: 0, cue: 'Один заказ всё ещё в старой кассете. Новая партия ждёт вне проезда к доку.' },
+      { at: .25, cue: 'Последнюю тару переносят в адресную резервную ячейку и обновляют её адрес выдачи.' },
+      { at: .52, cue: 'Вторая таблетка увозит пустую кассету. Новая партия продолжает ждать.' },
+      { at: .75, cue: 'После освобождения дока первая таблетка ставит новую кассету. Задержанный заказ остаётся в холоде.' },
+    ],
+    draw(g, t) {
+      const { box, crate, tablet, cabinets, label, path, person, phase, lerp } = g;
+      const cx = 1.53;
+      const reserveX = 2.46;
+      const remove = phase(t, .25, .49);
+      const approach = phase(t, .74, .84);
+      const oldX = lerp(cx, .04, phase(t, .68, .74));
+      const oldY = lerp(.53, -1.33, phase(t, .48, .62));
+      const oldZ = lerp(.75, .28, phase(t, .62, .68));
+      const xNew = lerp(3.33, cx, approach);
+      const yNew = lerp(-1.31, .53, phase(t, .90, .995));
+      const zNew = lerp(.28, .75, phase(t, .84, .90));
+      function group(x, y, z) {
+        for (const dx of [-.175, .175]) {
+          for (const level of [.028, .448]) crate(x + dx, y, z + level, 'tote', .82);
+        }
+      }
+      cabinets({ highlight: [1], open: [1], alpha: .61, cutout: { number: 1, x: cx, half: .39 } });
+      box(cx - .43, -1.69, .012, .86, .76, .018, 'dock');
+      box(2.86, -1.69, .012, .94, .76, .018, 'dock', .68);
+      box(reserveX - .183, .32, 1.175, .367, .44, .023, 'slot');
+      for (const dx of [-.438,.394]) {
+        for (const supportY of [-1.56,-1.04,-.28]) box(cx + dx, supportY, .025, .044, .06, .71, 'rail');
+        box(cx + (dx < 0 ? -.41 : .29), -1.60, .724, .12, 2.43, .026, 'rail', .93);
+        const railZ = t < .75 ? oldZ : zNew;
+        box(cx + (dx < 0 ? -.435 : .31), -1.55, railZ - .022, .125, .49, .022, 'machine');
+      }
+      path([[.16, -1.31, .035], [cx, -1.31, .035], [cx, .44, .035]], 'machine');
+      const employee = Math.sin(Math.PI * phase(t, .20, .53));
+      if (t >= .14 && t <= .58) person(lerp(cx + .31, reserveX, remove), 1.54 - .15 * employee, 'person', -1);
+      crate(lerp(cx + .175, reserveX, remove), .53 + .65 * Math.sin(Math.PI * remove), 1.198);
+      if (t < .74) cassetteFrame(box, oldX, oldY, oldZ, .88);
+      if (t >= .38 && t < .76) {
+        const emptyTabletX = t < .62 ? lerp(.11, cx, phase(t, .38, .55)) : oldX;
+        tablet(emptyTabletX, -1.33);
+        if (t > .68) box(emptyTabletX - .265, -1.49, .24, .53, .32, .04, 'rail');
+      }
+      tablet(lerp(xNew, 3.22, phase(t, .925, 1)), -1.31);
+      if (t < .84) box(xNew - .265, -1.47, .24, .53, .32, .04, 'rail');
+      cassetteFrame(box, xNew, yNew, zNew);
+      group(xNew, yNew, zNew);
+      label([cx, -1.35, .47], 'Общий док', 0, 10);
+      label([reserveX, .51, 1.40], 'Резервная ячейка', 12, -8);
+      if (t < .74) label([3.33, -1.33, 1.2], 'Новая партия ждёт', 10, -9);
+    },
+  },
+  {
+    id: 'fast',
+    title: 'Быстрая выдача при приближении курьера',
+    area: 'Операционная гипотеза · сначала сигнал прибытия и свободная ячейка',
+    stages: [
+      { at: 0, cue: 'Два заказа готовы. По одному из них курьер уже приближается.' },
+      { at: .28, cue: 'Первый заказ направляется в свободную быструю ячейку. Второй идёт в основной холодный буфер.' },
+      { at: .63, cue: 'Курьер забирает первый заказ с фасада. Он не перекладывается повторно.' },
+      { at: .86, cue: 'Быстрая ячейка освободилась. Второй заказ продолжает ждать в холоде.' },
+    ],
+    draw(g, t) {
+      const { box, crate, tablet, cabinets, label, path, person, phase, lerp } = g;
+      const fastX = 1.45;
+      const regularX = 4.03;
+      const dockX = 1.75;
+      const dockY = -1.19;
+      const receiverY = -.62;
+      const shelfZ = .865;
+      const arrive = phase(t, .01, .25);
+      const transfer = phase(t, .25, .34);
+      const split = phase(t, .34, .46);
+      const lift = phase(t, .46, .53);
+      const insert = phase(t, .53, .60);
+      const pickup = phase(t, .63, .77);
+      const delivery = phase(t, .79, 1);
+      const tabletX = lerp(.38, dockX, arrive);
+      const courierX = lerp(lerp(3.18, fastX + .28, phase(t, .34, .63)), 7.92, delivery);
+      cabinets({ highlight: [1, 2], open: [1, 2], alpha: .46 });
+      tablet(lerp(tabletX, .12, phase(t, .35, .52)), dockY);
+      box(1.25, -.88, .025, 3.04, .52, .215, 'metal', .50);
+      box(1.25, -.84, .224, 3.04, .44, .016, 'rail');
+      for (const [index, x, color] of [[0, fastX, 'dock'], [1, regularX, 'slot']]) {
+        const slotX = tabletX + (index ? .175 : -.175);
+        const cargoX = lerp(slotX, x, split);
+        const cargoY = lerp(lerp(dockY, receiverY, transfer), .57, insert);
+        const cargoZ = lerp(.24, shelfZ, lift);
+        for (const dx of [-.255, .205]) box(x + dx, receiverY - .10, .024, .05, .075, 1.11, 'rail', .72);
+        box(x - .21, receiverY - .22, cargoZ - .026, .42, .44, .026, 'machine');
+        box(x - .22, .34, shelfZ - .027, .44, .46, .027, color);
+        if (index) crate(cargoX, cargoY, cargoZ, 'tote', .73);
+        else if (t < .99) crate(lerp(cargoX, courierX - .19, pickup), lerp(cargoY, 1.40, pickup), lerp(cargoZ, .91, pickup));
+      }
+      path([[dockX - .175, receiverY, .27], [fastX, receiverY, .27], [fastX, receiverY, shelfZ], [fastX, .57, shelfZ]], 'tote');
+      path([[dockX + .175, receiverY, .27], [regularX, receiverY, .27], [regularX, receiverY, shelfZ], [regularX, .57, shelfZ]], 'machine');
+      person(courierX, 1.62, 'person', -1);
+      label([fastX, .56, 1.12], 'Быстрая ячейка', -4, -8);
+      label([regularX, .56, 1.12], 'Холодный буфер', 9, -8);
+      if (t < .33) label([3.15, 1.65, 1.67], 'Курьер рядом', 3, -7);
+    },
+  },
+  {
+    id: 'hybrid-manual',
+    title: 'Сменная кассета и ручная раскладка',
+    area: 'Гипотеза 4 · внешний буфер, сотрудник раскладывает заказы',
+    stages: [
+      { at: 0, cue: 'Таблетка привозит четыре тары в сменной кассете к внешнему буферу.' },
+      { at: .28, cue: 'Кассета остаётся на опорах. Таблетка сразу выезжает из-под неё за следующей партией.' },
+      { at: .46, cue: 'Сотрудник берёт первую тару из кассеты и обходит левый торец ряда.' },
+      { at: .81, cue: 'Сотрудник ставит тару с фасада в шкаф №1. Остальные три ждут в кассете.' },
+    ],
+    draw(g, t) {
+      const { box, crate, tablet, cabinets, label, path, person, phase, lerp } = g;
+      const dockX = 1.44;
+      const dockY = -1.31;
+      const rackX = lerp(.38, dockX, phase(t, .02, .28));
+      const rackZ = lerp(.29, .25, phase(t, .26, .32));
+      const targetX = 1.86;
+      const take = phase(t, .44, .53);
+      const goLeft = phase(t, .53, .62);
+      const goAround = phase(t, .62, .73);
+      const goRight = phase(t, .73, .83);
+      const place = phase(t, .83, .95);
+      const staffX = goRight ? lerp(-.21, targetX, goRight) : lerp(dockX + .175, -.21, goLeft);
+      const staffY = lerp(-.75, 1.47, goAround);
+      const carryingY = staffY - .27 * goAround;
+      const turn = phase(t, .65, .72);
+      const handsX = staffX + .22 * (1 - 2 * turn) * take * (1 - place);
+      cabinets({ highlight: [1], open: [1], alpha: .46, cutout: { number: 1, x: targetX, z: .86, half: .22 } });
+      box(dockX - .48, -1.71, .012, .96, .80, .018, 'dock');
+      tablet(lerp(rackX, .10, phase(t, .32, .49)), dockY);
+      for (const dx of [-.45, .416]) {
+        for (const dy of [-.39, .356]) {
+          box(rackX + dx, dockY + dy, rackZ - .25, .034, .034, .98, 'metal');
+          box(rackX + dx - .017, dockY + dy - .017, rackZ - .25, .068, .068, .035, 'slot');
+        }
+      }
+      for (const shelf of [.04, .46]) box(rackX - .45, dockY - .39, rackZ + shelf, .90, .78, .03, 'metal');
+      crate(rackX - .175, dockY, rackZ + .07, 'metal', .85);
+      crate(rackX + .175, dockY, rackZ + .07, 'metal', .85);
+      crate(rackX - .175, dockY, rackZ + .49, 'metal', .85);
+      if (t < .44) crate(rackX + .175, dockY, rackZ + .49);
+      else crate(handsX, lerp(lerp(dockY, carryingY, take), .63, place), lerp(lerp(rackZ + .49, .88, take), .895, place));
+      box(targetX - .18, .39, .86, .36, .46, .035, 'slot');
+      if (t >= .37) person(staffX, staffY, 'person', turn < .5 ? 1 : -1);
+      path([[dockX + .175, -.75, .03], [-.21, -.75, .03], [-.21, 1.47, .03], [targetX, 1.47, .03]], 'person');
+      label([dockX, dockY, 1.14], 'Кассета на опорах', 0, -8);
+      label([targetX, .64, 1.19], 'Полка размещения', 25, 14);
+    },
+  },
+];
+      const overheadScene = {
+        id: 'overhead',
+        title: 'Один док и верхняя каретка на два ряда',
+        area: 'Тыльные каналы внутри шкафов, док снаружи',
+        stages: [
+          { at: 0, cue: 'У внешнего дока четыре тары. Вилка забирает верхнюю из кассеты за шкафом №1.' },
+          { at: .34, cue: 'Каретка идёт по верхнему рельсу и пересекает левый торец, чтобы попасть ко второму ряду.' },
+          { at: .69, cue: 'Каретка опускает тару в тыльном канале шкафа №5 и подаёт её к фасаду.' },
+          { at: .95, cue: 'Тара осталась на выбранной полке. Вилка опустилась ниже опор и вышла назад.' }
+        ],
+        draw(g, t) {
+          const { box, crate, cabinets, label, path, phase, lerp } = g;
+          const dockX = 1.35, dockY = -.57, pickY = -1.18;
+          const first = .22, second = 2.905, endX = .25;
+          const targetX = 4.07, targetY = 2.385, targetZ = .86;
+          const high = 2.22, top = 2.58, grab = .15, release = .86;
+          const queue = [
+            [0, dockX, pickY, pickY, high], [.08, dockX, pickY, pickY, 1.54],
+            [.13, dockX, pickY, dockY, 1.54], [grab, dockX, pickY, dockY, 1.58],
+            [.19, dockX, pickY, dockY, 1.64], [.26, dockX, pickY, pickY, 1.64], [.34, dockX, pickY, pickY, high],
+            [.415, dockX, first, first, high], [.48, endX, first, first, high], [.56, endX, second, second, high],
+            [.69, targetX, second, second, high], [.77, targetX, second, second, targetZ + .046],
+            [.83, targetX, second, targetY, targetZ + .046], [release, targetX, second, targetY, targetZ],
+            [.90, targetX, second, targetY, targetZ - .038], [.95, targetX, second, second, targetZ - .038],
+            [1, targetX, second, second, high]
+          ];
+          const next = queue.findIndex(frame => frame[0] > t);
+          const step = next < 0 ? queue.at(-1).slice(1) : queue[next - 1].slice(1)
+            .map((v, i) => lerp(v, queue[next][i + 1], phase(t, queue[next - 1][0], queue[next][0])));
+          const [x, y, tip, z] = step;
+          cabinets({ highlight: [5], open: [1, 2, 3, 4, 5, 6], alpha: .45, cutout: { number: 5, x: targetX, z: targetZ } });
+          for (const start of [0, 2.685]) box(.52, start, .16, 7.45, .44, .013, 'rail', .47);
+          box(dockX - .43, dockY - .25, .012, .86, .50, .02, 'dock');
+          box(dockX - .32, dockY - .24, .035, .64, .48, .47, 'dock');
+          for (const dx of [-.22, .19]) {
+            for (const dy of [-.222, .194]) box(dockX + dx, dockY + dy, .50, .03, .03, 1.30, 'metal');
+          }
+          for (const level of [.56, .90, 1.24, 1.58]) {
+            for (const [offset, w] of [[-.172, .046], [-.04, .08], [.126, .046]]) {
+              box(dockX + offset, dockY - .22, level - .023, w, .44, .023, 'metal');
+            }
+          }
+          for (const level of [.56, .90, 1.24]) crate(dockX, dockY, level, 'metal');
+          for (const jy of [first, second]) box(.16, jy - .09, top, 7.70, .18, .082, 'rail');
+          box(endX - .09, first, top, .18, second - first, .082, 'rail');
+          box(dockX - .09, pickY - .13, top, .18, first - pickY + .13, .082, 'rail');
+          box(x - .18, y - .115, top - .082, .36, .23, .11, 'machine');
+          for (const dx of [-.135, .10]) box(x + dx, y - .133, top - .003, .035, .266, .049, 'metal');
+          for (const dx of [-.132, .122]) box(x + dx, y - .011, z - .068, .013, .022, top - z, 'machine');
+          for (const dx of [-.10, .073]) {
+            const rear = Math.min(y - .10, tip - .17);
+            const front = Math.max(y + .10, tip + .17);
+            box(x + dx, rear, z - .031, .027, front - rear, .031, 'machine');
+          }
+          for (const [offset, w] of [[-.172, .046], [-.04, .08], [.126, .046]]) {
+            box(targetX + offset, 2.159, targetZ - .027, w, .448, .027, 'slot');
+          }
+          if (t < grab) crate(dockX, dockY, 1.58);
+          else if (t < release) crate(x, tip, z);
+          else crate(targetX, targetY, targetZ);
+          path([[dockX, pickY, 2.69], [dockX, first, 2.69], [endX, first, 2.69], [endX, second, 2.69], [targetX, second, 2.69]], 'rail');
+          if (t >= .34 && t < .69) {
+            const previous = t < .415 ? [dockX, pickY] : t < .48 ? [dockX, first] : t < .56 ? [endX, first] : [endX, second];
+            path([[...previous, 2.69], [x, y, 2.69]], 'machine', []);
+          }
+          label([dockX, dockY, 1.86], 'Один док', -27, -26);
+          label([endX, 1.56, 2.69], 'Переход над торцом', -47, -25);
+          if (t >= .69) label([targetX, second, 1.17], 'Тыльный канал', 59, 21);
+        }
+      };
+
+      const mixedScene = {
+        id: 'mixed-temperature',
+        title: 'Один заказ, охлаждение и заморозка',
+        area: 'Две температурные ячейки за одним местом приёмки',
+        stages: [
+          { at: 0, cue: 'Охлаждённая и замороженная части одного заказа едут в двух тарах.' },
+          { at: .29, cue: 'Партия доезжает до общей точки приёмки. Каждая тара получает адрес по своему температурному режиму.' },
+          { at: .55, cue: 'Две тары расходятся в отдельные секции. Здесь показана автоматическая подача с тыла.' },
+          { at: .91, cue: 'Курьер видит два адреса выдачи и подходит с фасада. Обе части заказа ждут в своих секциях.' }
+        ],
+        draw(g, t) {
+          const { box, crate, tablet, cabinets, label, path, person, phase, lerp } = g;
+          const coldX = 1.78, frozenX = 4.18;
+          const approachY = -1.13, dockY = -.62, dockZ = .24, shelfY = .67;
+          const baseX = lerp(.40, 2.38, phase(t, 0, .28));
+          const docked = phase(t, .28, .45);
+          const split = phase(t, .45, .62);
+          const rise = phase(t, .62, .77);
+          const push = phase(t, .77, .91);
+          cabinets({ highlight: [1, 2], open: [1, 2], alpha: .44 });
+          tablet(lerp(baseX, .36, phase(t, .46, .67)), approachY);
+          box(1.98, -.88, .025, .83, .54, .19, 'dock', .88);
+          box(1.47, dockY - .231, dockZ - .028, 3.01, .462, .028, 'rail');
+          for (const supportX of [1.49, 3.52, 4.40]) box(supportX, dockY - .19, .03, .043, .042, dockZ - .057, 'metal');
+          for (const [index, x, color, level] of [[0, coldX, 'tote', .86], [1, frozenX, 'frozen', 1.24]]) {
+            const sourceX = baseX + (index ? .17 : -.17);
+            const cargoX = lerp(sourceX, x, split);
+            const cargoY = lerp(lerp(approachY, dockY, docked), shelfY, push);
+            const cargoZ = lerp(dockZ, level, rise);
+            for (const dx of [-.29, .24]) box(x + dx, dockY - .12, .035, .05, .105, 1.56, 'metal');
+            box(x - .29, dockY - .12, 1.57, .58, .104, .055, 'rail');
+            box(x - .23, dockY - .22, cargoZ - .034, .46, .44, .023, 'machine');
+            for (let roller = 0; roller < 5; roller++) {
+              box(x - .216, dockY - .182 + .086 * roller, cargoZ - .012, .432, .022, .012, 'rail');
+              box(x - .206, .48 + roller * .084, level - .022, .412, .021, .022, index ? 'frozen' : 'slot', .9);
+            }
+            const barY = dockY - .248 + (shelfY - dockY) * push * (1 - phase(t, .92, 1));
+            box(x - .16, barY, cargoZ + .016, .32, .04, .082, index ? 'frozen' : 'machine');
+            path([[2.38 + (index ? .17 : -.17), dockY, .28], [x, dockY, .28], [x, dockY, level], [x, shelfY, level]], color);
+            crate(cargoX, cargoY, cargoZ, color);
+          }
+          const courierX = lerp(6.72, 3.15, phase(t, .78, 1));
+          person(courierX, 1.55, 'person', -1);
+          label([coldX, .57, 2.10], 'Охлаждение', 0, -13);
+          label([frozenX, .57, 2.10], 'Заморозка', 0, -13);
+          if (t < .65) label([2.42, dockY, .55], 'Общая приёмка', 58, -15);
+        }
+      };
+
+      const mobileColdScene = {
+        id: 'mobile-fridge',
+        title: 'Мобильный холодильник на таблетке',
+        area: 'Эскиз подвижного холодного модуля и отдельного места выдачи',
+        stages: [
+          { at: 0, cue: 'Таблетка везёт охлаждаемый модуль с партией готовых заказов.' },
+          { at: .39, cue: 'Модуль паркуется снаружи у сквозного окна вместо части шкафа №1.' },
+          { at: .63, cue: 'Поштучная подача выдаёт тару к фасаду. Остальная партия продолжает ждать в модуле.' },
+          { at: .90, cue: 'Курьер может взять свою тару из окна со стороны прохода. Остальные заказы остаются в холоде.' }
+        ],
+        draw(g, t) {
+          const { box, crate, tablet, cabinets, label, path, person, phase, lerp } = g;
+          const dockX = 1.65;
+          const x = lerp(.22, dockX, phase(t, 0, .39));
+          const y = lerp(-1.42, -.61, phase(t, .40, .59));
+          const feeding = phase(t, .63, .89);
+          const openGate = phase(t, .59, .65) * (1 - phase(t, .91, .99));
+          const collect = phase(t, .92, 1);
+          const readyZ = .97;
+          const feedX = x - .17;
+          const feedY = lerp(y, .59, feeding);
+          cabinets({ hide: [1], alpha: .46 });
+          box(.51, .008, .018, 2.48, .98, .134, 'cabinet');
+          for (const dx of [-.50, .44]) box(dockX + dx, .07, .15, .06, .90, 1.95, 'rail');
+          box(dockX - .50, .92, 2.05, 1, .055, .06, 'rail');
+          box(dockX - .43, .025, .12, .86, .81, .032, 'slot', .56);
+          for (const dx of [-.43, .36]) box(dockX + dx, -.35, readyZ - .08, .06, 1.12, .053, 'slot');
+          for (let roller = 0; roller < 12; roller++) {
+            box(dockX - .39, -.34 + .095 * roller, readyZ - .024, .78, .029, .024, 'slot');
+          }
+          for (const dx of [-.43, .37]) box(dockX + dx, -.29, .84, .055, .36, .40, 'dock', .89);
+          tablet(x, y);
+          box(x - .405, y - .328, .245, .81, .655, .078, 'frozen');
+          box(x - .405, y - .324, .318, .060, .647, 1.27, 'frozen', .61);
+          box(x + .345, y - .324, .318, .060, .647, 1.27, 'frozen', .58);
+          box(x - .40, y - .32, 1.56, .80, .637, .07, 'frozen', .48);
+          box(x - .345, y - .321, .322, .69, .048, 1.238, 'frozen', .43);
+          box(x - .343, y + .268, .322, .686, .057, .565, 'frozen', .54);
+          box(x - .35, y + .270, 1.252, .70, .052, .311, 'frozen', .56);
+          box(x - .35, y + .280, readyZ - .08 + .29 * openGate, .36, .033, .287, 'frozen', .73);
+          box(x + .033, y + .280, readyZ - .08, .316, .033, .287, 'frozen', .73);
+          box(x - .36, y - .295, readyZ - .03, .72, .59, .03, 'rail');
+          box(x - .36, y - .295, .62, .72, .59, .03, 'rail');
+          crate(x - .177, y, .65, 'metal');
+          crate(x + .177, y, .65, 'metal');
+          const pusherY = y - .247 + (.59 - y) * feeding * (1 - phase(t, .90, .99));
+          box(feedX - .15, pusherY, readyZ + .01, .30, .037, .074, 'machine');
+          crate(feedX, lerp(feedY, 1.31, collect), lerp(readyZ, .93, collect));
+          person(lerp(3.88, 1.76, phase(t, .71, .92)), 1.52, 'person', -1);
+          path([[.23,-1.42,.03],[dockX,-1.42,.03],[dockX,-.62,.03]], 'machine');
+          if (feeding > 0) path([[feedX, y + .32, readyZ + .11], [feedX, .62, readyZ + .11]], 'tote');
+          label([x, y, 1.69], 'Холодный модуль', -16, -11);
+          label([dockX, .82, 1.16], 'Окно выдачи', 34, 16);
+        }
+      };
+      const root = document.getElementById('barsuk-concepts-3d');
+      const canvas = root.querySelector('canvas');
+      const ctx = canvas.getContext('2d');
+      const chooser = root.querySelector('[data-scene]');
+      const timeline = root.querySelector('[data-time]');
+      const play = root.querySelector('[data-play]');
+      const zoomButton = root.querySelector('[data-zoom]');
+      const selectedTitle = root.querySelector('[data-selected]');
+      const area = root.querySelector('[data-area]');
+      const status = root.querySelector('[data-status]');
+      const probe = root.querySelector('.concepts-probe');
+      const core = [mobileScenes[0], mobileScenes[1], ...flowScenes, pickupScenes[0]];
+      const additions = [overheadScene, ...pickupScenes.slice(1), ...mobileScenes.slice(2), mixedScene, mobileColdScene];
+      const scenes = new Map([...core, ...additions].map(scene => [scene.id, scene]));
+
+      for (const [name, members] of [['Концепции коллег', core], ['Развитие концепций', additions]]) {
+        const group = document.createElement('optgroup');
+        group.label = name;
+        for (const item of members) {
+          const option = document.createElement('option');
+          option.value = item.id;
+          option.textContent = members === core ? `${item.id === 'hybrid' ? '4' : item.id} · ${item.title}` : item.title;
+          group.append(option);
+        }
+        chooser.append(group);
+      }
+      if (!ctx) {
+        status.textContent = 'Этот браузер не смог отрисовать 3D-схему.';
+        for (const control of [chooser, play, timeline, zoomButton]) control.disabled = true;
+        return;
+      }
+
+      const dark = matchMedia('(prefers-color-scheme: dark)');
+      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+      const lerp = (a, b, p) => a + (b - a) * p;
+      const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+      function phase(t, a, b) {
+        const p = clamp((t - a) / (b - a), 0, 1);
+        return p * p * (3 - 2 * p);
+      }
+
+      let scene = core[0], time = 0, zoomed = false, playback = null, paused = false, frame = 0;
+      let width = 0, height = 0, palette, font, camera, meshes, paths, marks, cargos, shadows;
+      const yaw = -.23, tilt = .76;
+      const cx = Math.cos(yaw), sx = Math.sin(yaw), cy = Math.cos(tilt), sy = Math.sin(tilt);
+      const roomView = [[0,0,0], [8,0,0], [0,3.125,0], [8,3.125,0],
+        [-.38,-1.85,0], [8.18,-1.85,0], [-.35,3.95,0], [8.15,3.95,0],
+        [8.12, .18, 2.77], [.2,-.92,2.73], [.1,3.34,2.5]];
+      function world([x, y, z]) {
+        const depth = sx * x + cx * y;
+        return [cx * x - sx * y, sy * depth - cy * z, cy * depth + sy * z];
+      }
+      function project(point) {
+        const [x, y] = world(point);
+        return [width / 2 + (x - camera.x) * camera.scale, height / 2 + (y - camera.y) * camera.scale];
+      }
+      function fitCamera(points, padX, padY) {
+        const projected = points.map(world);
+        const xs = projected.map(p => p[0]), ys = projected.map(p => p[1]);
+        const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+        return { x: (left + right) / 2, y: (top + bottom) / 2, scale: Math.min((width - padX) / (right - left), (height - padY) / (bottom - top)) };
+      }
+      function box(x, y, z, w, d, h, color, opacity = 1) {
+        if (w > 0 && d > 0 && h > 0 && opacity > 0) meshes.push({ x, y, z, w, d, h, color, opacity });
+      }
+      function crate(x, y, z, color = 'tote', opacity = 1) {
+        const trim = color === 'tote' ? 'tote-edge' : color;
+        box(x - .142, y - .192, z, .284, .384, .022, trim, opacity);
+        box(x - .15, y - .20, z + .018, .30, .40, .152, color, opacity);
+        box(x - .156, y - .205, z + .168, .312, .410, .022, color, opacity);
+        box(x - .128, y - .177, z + .190, .256, .354, .003, trim, opacity * .68);
+        if (color === 'tote' || color === 'frozen') {
+          for (const dx of [-.103, -.052, .05, .102]) {
+            box(x + dx, y + .199, z + .035, .011, .003, .10, trim, opacity * .57);
+          }
+        }
+        if (color === 'tote' || color === 'frozen') cargos.push({ point: [x, y, z + .1], opacity });
+      }
+      function tablet(x, y, opacity = 1) {
+        shadows.push([x, y, .52, .36, opacity]);
+        box(x - .402, y - .295, .050, .804, .590, .132, 'metal', opacity);
+        box(x - .392, y - .285, .053, .784, .570, .031, 'edge', opacity);
+        box(x - .371, y - .268, .182, .742, .536, .058, 'rail', opacity);
+        box(x - .188, y + .285, .117, .376, .011, .028, 'machine', opacity);
+        for (const dx of [-.26, .19]) {
+          for (const dy of [-.23, .17]) box(x + dx, y + dy, .013, .067, .07, .065, 'edge', opacity);
+        }
+      }
+      function label(point, text, dx = 0, dy = 0) {
+        marks.push({ point, text, dx, dy, secondary: false });
+      }
+      function path(points, color = 'machine', dash = [5, 4]) {
+        paths.push({ points, color, dash });
+      }
+      function person(x, y, color = 'person', face = 1) {
+        shadows.push([x, y, .22, .16, .7]);
+        for (const dx of [-.114, .026]) box(x + dx, y - .089, .014, .093, .195, .051, 'edge');
+        box(x - .14, y - .106, .76, .28, .212, .60, color);
+        box(x - .091, y - .096, 1.39, .182, .192, .226, 'metal');
+        box(x - .109, y - .077, .06, .081, .153, .72, color);
+        box(x + .028, y - .077, .06, .081, .153, .72, color);
+        const armX = face < 0 ? x - .32 : x + .10;
+        for (const dy of [-.142, .075]) box(armX, y + dy, 1.02, .23, .067, .085, color);
+      }
+      function cabinets({ highlight = [], open = [], hide = [], alpha = 1, cutout } = {}) {
+        for (let number = 1; number <= 6; number++) {
+          if (hide.includes(number)) continue;
+          const far = number > 3;
+          const x = .5 + 2.5 * ((number - 1) % 3);
+          const y = far ? 2.125 : 0;
+          const front = far ? y : y + .95;
+          const active = highlight.includes(number);
+          const color = active ? 'slot' : 'cabinet';
+          const opacity = active ? Math.max(alpha, .88) : Math.min(alpha, .75);
+          box(x + .025, y + .016, .024, 2.45, .966, .131, color, opacity);
+          for (const px of [x + .035, x + 2.406]) box(px, front, .153, .051, .05, 1.92, color, opacity);
+          box(x + .046, front, 2.06, 2.404, .048, .052, color, opacity);
+          if (open.includes(number)) {
+            for (const level of [.48, .86, 1.24, 1.62]) {
+              const rear = far ? y + .033 : y + .51;
+              const shelfOpacity = active ? .54 : opacity;
+              if (cutout?.number === number && (cutout.z === undefined || level === cutout.z)) {
+                const half = cutout.half ?? .18;
+                box(x + .07, rear, level - .023, cutout.x - half - (x + .07), .44, .023, 'cabinet', shelfOpacity);
+                box(cutout.x + half, rear, level - .023, x + 2.43 - (cutout.x + half), .44, .023, 'cabinet', shelfOpacity);
+              } else box(x + .07, rear, level - .023, 2.36, .44, .023, 'cabinet', shelfOpacity);
+            }
+          } else {
+            for (const px of [x + .071, x + 1.26]) {
+              box(px, front + .006, .16, 1.167, .035, 1.879, color, opacity * .84);
+              box(px + .06, front + (far ? -.007 : .035), 1.01, .045, .023, .29, 'metal', opacity);
+            }
+            box(x + .026, y + .024, 2.057, 2.445, .952, .056, color, opacity * .83);
+          }
+          marks.push({ point: [x + 1.25, far ? y + .16 : y + .83, .38], text: `№${number}`, dx: 0, dy: 0, secondary: true });
+        }
+      }
+      const g = { box, crate, tablet, label, path, person, cabinets, phase, lerp };
+
+      function polygon(points, fill, stroke, alpha = 1) {
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        points.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p));
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = .7;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+      function ground(x, y, w, d, color) {
+        polygon([[x,y,0], [x+w,y,0], [x+w,y+d,0], [x,y+d,0]].map(project), palette[color], palette.edge);
+      }
+      function drawFloor() {
+        ground(0, 0, 8, 3.125, 'floor');
+        ctx.save();
+        ctx.beginPath();
+        [[0,0,0],[8,0,0],[8,3.125,0],[0,3.125,0]].map(project)
+          .forEach((p,i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p));
+        ctx.closePath();
+        ctx.clip();
+        if (scene.courierAisle !== false) ground(.5, 1, 7.5, 1.125, 'walk');
+        ctx.beginPath();
+        for (let x = .5; x < 8; x += .5) {
+          ctx.moveTo(...project([x,0,0]));
+          ctx.lineTo(...project([x,3.125,0]));
+        }
+        for (let y = .5; y < 3.125; y += .5) {
+          ctx.moveTo(...project([0,y,0]));
+          ctx.lineTo(...project([8,y,0]));
+        }
+        ctx.lineWidth = .65;
+        ctx.strokeStyle = palette.grid;
+        ctx.stroke();
+        ctx.restore();
+        for (const [x,y,w,d,opacity] of shadows) {
+          const [left, top] = project([x,y,0]);
+          ctx.save();
+          ctx.translate(left, top);
+          ctx.rotate(-.15);
+          ctx.scale(w * camera.scale, d * camera.scale * .76);
+          const shadow = ctx.createRadialGradient(0,0,.25,0,0,1);
+          shadow.addColorStop(0,palette.shadow);
+          shadow.addColorStop(1,'transparent');
+          ctx.fillStyle = shadow;
+          ctx.globalAlpha = opacity;
+          ctx.fillRect(-1,-1,2,2);
+          ctx.restore();
+        }
+      }
+      const exposed = [[0, 3, 7, 4], [3, 2, 6, 7], [4, 5, 6, 7]];
+      function createDepthRenderer() {
+        const surface = document.createElement('canvas');
+        const gl = surface.getContext('webgl', { alpha:true, antialias:true, preserveDrawingBuffer:true });
+        if (!gl) return null;
+        const program = gl.createProgram();
+        const sources = [
+          [gl.VERTEX_SHADER, 'attribute vec3 p; attribute vec2 uv; attribute vec4 ink; attribute vec2 size; varying vec2 v; varying vec2 s; varying vec4 c; void main(){gl_Position=vec4(p,1.); v=uv; s=size; c=ink;}'],
+          [gl.FRAGMENT_SHADER, 'precision mediump float; varying vec2 v; varying vec2 s; varying vec4 c; uniform vec3 edge; void main(){vec2 d=min(v,1.-v)*s; float rim=1.-smoothstep(.12,1.05,min(d.x,d.y)); gl_FragColor=vec4(mix(c.rgb,edge,rim*.43),c.a);}']
+        ];
+        for (const [type,source] of sources) {
+          const shader = gl.createShader(type);
+          gl.shaderSource(shader,source);
+          gl.compileShader(shader);
+          if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) return null;
+          gl.attachShader(program,shader);
+          gl.deleteShader(shader);
+        }
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program,gl.LINK_STATUS)) return null;
+        gl.useProgram(program);
+        const buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+        let offset = 0;
+        for (const [name,count] of [['p',3],['uv',2],['ink',4],['size',2]]) {
+          const location = gl.getAttribLocation(program,name);
+          gl.enableVertexAttribArray(location);
+          gl.vertexAttribPointer(location,count,gl.FLOAT,false,44,offset * 4);
+          offset += count;
+        }
+        const edge = gl.getUniformLocation(program,'edge');
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
+        gl.enable(gl.BLEND);
+        gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+        const vertices = [0,1,2,0,2,3], uv = [[0,0],[1,0],[1,1],[0,1]];
+        let data = new Float32Array(0);
+        return faces => {
+          if (gl.isContextLost()) return false;
+          if (surface.width !== canvas.width || surface.height !== canvas.height) {
+            surface.width = canvas.width;
+            surface.height = canvas.height;
+            gl.viewport(0,0,surface.width,surface.height);
+          }
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          gl.uniform3fv(edge,palette.rgb.edge);
+          if (data.length < faces.length * 66) data = new Float32Array(faces.length * 66);
+          let index = 0, opaque = 0;
+          const writeFace = face => {
+            const [a,b,c] = face.points;
+            const side = (a,b) => Math.max(1,Math.hypot(...a.map((value,i) => value-b[i])) * camera.scale * .8);
+            const u = side(a,b), v = side(b,c);
+            const color = palette.rgb[face.fill] ?? palette.rgb[face.color];
+            for (const i of vertices) {
+              const [x,y,z] = world(face.points[i]);
+              data.set([(x-camera.x)*camera.scale*2/width, -(y-camera.y)*camera.scale*2/height, -z/16,
+                ...uv[i], ...color, face.opacity, u, v], index);
+              index += 11;
+            }
+          };
+          for (const face of faces) {
+            if (face.opacity === 1) { writeFace(face); opaque += 6; }
+          }
+          for (const face of faces) {
+            if (face.opacity < 1) writeFace(face);
+          }
+          gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,index),gl.DYNAMIC_DRAW);
+          gl.drawArrays(gl.TRIANGLES,0,opaque);
+          gl.depthMask(false);
+          gl.drawArrays(gl.TRIANGLES,opaque,index/11-opaque);
+          gl.depthMask(true);
+          ctx.drawImage(surface,0,0,width,height);
+          return true;
+        };
+      }
+      const depthRender = createDepthRenderer();
+      function drawSolids() {
+        const faces = [];
+        for (const { x,y,z,w,d,h,color,opacity } of meshes) {
+          const corners = [[x,y,z], [x+w,y,z], [x+w,y+d,z], [x,y+d,z], [x,y,z+h], [x+w,y,z+h], [x+w,y+d,z+h], [x,y+d,z+h]];
+          for (let i = 0; i < exposed.length; i++) {
+            const points = exposed[i].map(index => corners[index]);
+            const depth = points.reduce((sum, p) => sum + world(p)[2], 0) / 4;
+            faces.push({ points, depth, color, opacity, fill: i === 2 ? color : `${color}-side${i}` });
+          }
+        }
+        faces.sort((a,b) => a.depth - b.depth);
+        if (depthRender?.(faces)) return;
+        for (const { points, color, opacity, fill } of faces) {
+          polygon(points.map(project), palette[fill] || palette[color], color === 'tote' ? palette['tote-edge'] : palette.edge, opacity);
+        }
+      }
+      function drawPaths() {
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (const { points, color, dash } of paths) {
+          const projected = points.map(project);
+          if (projected.length < 2) continue;
+          const ink = palette[color === 'walk' ? 'walk-line' : color];
+          ctx.setLineDash(dash);
+          ctx.beginPath();
+          projected.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p));
+          ctx.globalAlpha = .64;
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.45;
+          ctx.stroke();
+          const tip = projected.at(-1);
+          const beforeTip = projected.findLast(([x,y]) => Math.hypot(x-tip[0],y-tip[1]) >= 8);
+          if (!beforeTip) continue;
+          const a = Math.atan2(tip[1]-beforeTip[1],tip[0]-beforeTip[0]);
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(tip[0]-7*Math.cos(a-.53),tip[1]-7*Math.sin(a-.53));
+          ctx.lineTo(...tip);
+          ctx.lineTo(tip[0]-7*Math.cos(a+.53),tip[1]-7*Math.sin(a+.53));
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.setLineDash([]);
+      }
+      function drawLabels() {
+        const used = [];
+        const liveCargo = cargos.filter(cargo => cargo.opacity >= .94).map(cargo => project(cargo.point));
+        ctx.font = font;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        marks.sort((a, b) => Number(a.secondary) - Number(b.secondary));
+        for (const { point, text, dx, dy, secondary } of marks) {
+          if (zoomed && secondary) continue;
+          const [x,y] = project(point);
+          if (x < 0 || x > width || y < 0 || y > height) continue;
+          const half = ctx.measureText(text).width / 2 + 4;
+          if (half * 2 > width - 8) continue;
+          const a = clamp(x + dx, half + 5, width - half - 5);
+          let b;
+          for (const offset of [0, -16, 16, -32, 32]) {
+            const candidate = clamp(y + dy + offset, 11, height - 11);
+            const clearCargo = liveCargo.every(([left,top]) =>
+              Math.abs(left - a) > half + camera.scale * .14 || Math.abs(top - candidate) > 8 + camera.scale * .12);
+            if (clearCargo && used.every(p => Math.abs(p.x - a) >= p.w + half || Math.abs(p.y - candidate) >= 15)) {
+              b = candidate;
+              break;
+            }
+          }
+          if (b === undefined) continue;
+          used.push({ x:a, y:b, w:half });
+          if (!secondary && Math.hypot(x - a, y - b) > 20) {
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(clamp(x, a - half + 2, a + half - 2), b + (y < b ? -8 : 8));
+            ctx.strokeStyle = palette['muted-foreground'];
+            ctx.lineWidth = .75;
+            ctx.stroke();
+          }
+          ctx.strokeStyle = palette.background;
+          ctx.lineWidth = 3;
+          ctx.strokeText(text, a, b);
+          ctx.fillStyle = secondary ? palette['muted-foreground'] : palette.foreground;
+          ctx.fillText(text, a, b);
+        }
+      }
+      function paint() {
+        if (!width || !height) return;
+        meshes = [];
+        paths = [];
+        marks = [];
+        cargos = [];
+        shadows = [];
+        scene.draw(g, time);
+        camera = fitCamera(roomView, width < 430 ? 20 : 36, 32);
+        if (zoomed && cargos.length) {
+          const primary = cargos.reduce((best, next) => next.opacity >= best.opacity ? next : best);
+          const cargo = scene.id === 'mixed-temperature' && cargos.length === 2
+            ? cargos[0].point.map((value, i) => (value + cargos[1].point[i]) * .5)
+            : primary.point;
+          const position = world([cargo[0], cargo[1], Math.max(.78, cargo[2])]);
+          camera = { x: position[0], y: position[1], scale: camera.scale * (width < 430 ? 2.3 : 1.82) };
+        }
+        ctx.clearRect(0, 0, width, height);
+        drawFloor();
+        drawSolids();
+        drawPaths();
+        drawLabels();
+      }
+
+      function resize() {
+        const rect = canvas.getBoundingClientRect();
+        width = rect.width;
+        height = rect.height;
+        if (!width || !height) return;
+        const dpr = Math.min(devicePixelRatio || 1, 2);
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const style = getComputedStyle(root);
+        font = `500 ${Math.max(11, (parseFloat(style.getPropertyValue('--font-size-base')) || 14) * .86)}px ${style.fontFamily}`;
+        const tokens = ['background','foreground','muted-foreground','edge','grid','floor','cabinet','metal','rail','machine','slot','walk','walk-line','person','dock','tote','tote-edge','frozen'];
+        palette = {};
+        function resolve(property) {
+          probe.style.color = property;
+          return getComputedStyle(probe).color;
+        }
+        for (const token of tokens) {
+          palette[token] = resolve(`var(--${token})`);
+          palette[`${token}-side0`] = resolve(`color-mix(in srgb, var(--${token}) 72%, var(--foreground))`);
+          palette[`${token}-side1`] = resolve(`color-mix(in srgb, var(--${token}) 87%, var(--foreground))`);
+        }
+        palette.shadow = resolve('color-mix(in srgb, var(--foreground) 17%, transparent)');
+        palette.rgb = {};
+        const swatch = document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+        for (const [name,color] of Object.entries(palette)) {
+          if (typeof color !== 'string') continue;
+          swatch.clearRect(0,0,1,1);
+          swatch.fillStyle = color;
+          swatch.fillRect(0,0,1,1);
+          palette.rgb[name] = Array.from(swatch.getImageData(0,0,1,1).data.subarray(0,3), value => value / 255);
+        }
+        paint();
+      }
+
+      function update() {
+        timeline.value = Math.round(time * 1000);
+        timeline.setAttribute('aria-valuetext', `${Math.round(time * 100)}% цикла`);
+        const stage = Math.max(0, scene.stages.findLastIndex(item => time >= item.at));
+        const cue = `${stage + 1}/${scene.stages.length} · ${scene.stages[stage].cue}`;
+        if (status.textContent !== cue) status.textContent = cue;
+        const playLabel = reducedMotion.matches ? (time >= 1 ? 'С начала' : 'Следующий этап')
+          : playback ? 'Пауза' : paused ? 'Продолжить' : 'Весь цикл';
+        if (play.textContent !== playLabel) play.textContent = playLabel;
+        const zoomLabel = zoomed ? 'Общий вид' : 'Крупнее';
+        if (zoomButton.textContent !== zoomLabel) {
+          zoomButton.textContent = zoomLabel;
+          zoomButton.setAttribute('aria-pressed', String(zoomed));
+        }
+        paint();
+      }
+      function stop() {
+        cancelAnimationFrame(frame);
+        playback = null;
+        paused = false;
+      }
+      function remember() {
+        window.openai?.setWidgetState?.({ privateContent: { id: scene.id, time, zoomed } })?.catch(() => {});
+      }
+      function load(item, position = 0, zoom = false) {
+        stop();
+        scene = item;
+        time = position;
+        zoomed = zoom;
+        chooser.value = item.id;
+        selectedTitle.textContent = item.title;
+        selectedTitle.hidden = item.title.length < 38;
+        canvas.setAttribute('aria-label', `${item.title}. Трёхмерный вид условной зоны выдачи.`);
+        area.textContent = `Контур 25 м² · ${item.area}`;
+        update();
+      }
+      function tick(timestamp) {
+        playback.start ??= timestamp;
+        time = Math.min(1, playback.from + (timestamp - playback.start) / 10500);
+        if (time === 1) {
+          stop();
+          remember();
+        } else frame = requestAnimationFrame(tick);
+        update();
+      }
+      play.addEventListener('click', () => {
+        if (reducedMotion.matches) {
+          time = time >= 1 ? 0 : (scene.stages.find(stage => stage.at > time)?.at ?? 1);
+          remember();
+        } else if (playback) {
+          stop();
+          paused = true;
+          remember();
+        } else {
+          if (!paused) time = 0;
+          playback = { from: time, start: null };
+          paused = false;
+          frame = requestAnimationFrame(tick);
+        }
+        update();
+      });
+      chooser.addEventListener('change', () => {
+        load(scenes.get(chooser.value));
+        remember();
+      });
+      timeline.addEventListener('input', () => {
+        stop();
+        time = Number(timeline.value) / 1000;
+        paused = time > 0 && time < 1;
+        update();
+      });
+      timeline.addEventListener('change', remember);
+      zoomButton.addEventListener('click', () => {
+        zoomed = !zoomed;
+        update();
+        remember();
+      });
+      function restore(state) {
+        const saved = state?.privateContent;
+        if (!saved || !scenes.has(saved.id) || playback) return;
+        const position = Number.isFinite(saved.time) ? clamp(saved.time, 0, 1) : 0;
+        load(scenes.get(saved.id), position, saved.zoomed === true);
+        paused = position > 0 && position < 1;
+        update();
+      }
+      new ResizeObserver(resize).observe(canvas);
+      dark.addEventListener('change', resize);
+      reducedMotion.addEventListener('change', () => {
+        stop();
+        update();
+      });
+      window.addEventListener('openai:set_globals', event => restore(event.detail?.globals?.widgetState));
+      load(scene);
+      resize();
+      restore(window.openai?.widgetState);
+    })();
+  </script>
+</section>
+</body>
+</html>

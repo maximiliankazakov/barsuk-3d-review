@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="ru" data-scene-page="cassette">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; object-src 'none'">
+  <title>Выдача из сменной кассеты · Барсук</title>
+  <link rel="stylesheet" href="./visualize.css">
+  <link rel="stylesheet" href="./scene-shell.css">
+  <script src="./scene-host.js"></script>
+</head>
+<body>
+<section id="barsuk-cassette-3d" aria-labelledby="barsuk-cassette-3d-title">
+  <style>
+    #barsuk-cassette-3d {
+      --edge: color-mix(in srgb, var(--foreground) 45%, var(--background));
+      --floor: color-mix(in srgb, var(--foreground) 5%, var(--background));
+      --shell: color-mix(in srgb, var(--blue) 25%, var(--background));
+      --frame: color-mix(in srgb, var(--blue) 68%, var(--background));
+      --rack: color-mix(in srgb, var(--foreground) 33%, var(--background));
+      --tablet: color-mix(in srgb, var(--foreground) 15%, var(--background));
+      --tote: color-mix(in srgb, var(--orange) 59%, var(--background));
+      --robot-line: color-mix(in srgb, var(--orange) 57%, var(--foreground));
+      --pocket: color-mix(in srgb, var(--orange) 12%, var(--background));
+      --courier-line: color-mix(in srgb, var(--green) 55%, var(--foreground));
+      --courier-floor: color-mix(in srgb, var(--green) 8%, var(--background));
+      color: var(--foreground);
+    }
+
+    #barsuk-cassette-3d canvas {
+      display: block;
+      width: 100%;
+      height: clamp(228px, 55vw, 370px);
+      margin-top: calc(var(--font-size-base) * .3);
+    }
+
+    #barsuk-cassette-3d .cassette-colour {
+      position: absolute;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    #barsuk-cassette-3d .cassette-control {
+      margin-top: calc(var(--font-size-base) * .35);
+    }
+
+    #barsuk-cassette-3d .cassette-status {
+      margin-top: calc(var(--font-size-base) * .6);
+      min-block-size: 3em;
+    }
+
+    @media (max-width: 400px) {
+      #barsuk-cassette-3d .cassette-status { min-block-size: 4.5em; }
+    }
+  </style>
+
+  <h2 id="barsuk-cassette-3d-title">Выдача из сменной кассеты</h2>
+  <canvas role="img" aria-label="Охлаждаемая секция в разрезе. Загрузка и вывоз кассет с тыла через один док, выдача заказов с фасада. Боковой карман освобождает проезд во время обмена."></canvas>
+  <span class="cassette-colour" aria-hidden="true"></span>
+  <div class="viz-controls cassette-control" aria-label="Показ рабочего цикла">
+    <button class="btn btn-primary" type="button" data-play>Весь цикл</button>
+    <button class="btn" type="button" data-step="load" aria-pressed="false">Загрузка</button>
+    <button class="btn" type="button" data-step="pickup" aria-pressed="false">Выдача</button>
+    <button class="btn" type="button" data-step="wait" aria-pressed="false">Ожидание</button>
+    <button class="btn" type="button" data-step="exchange" aria-pressed="false">Обмен кассет</button>
+  </div>
+  <p class="cassette-status" aria-live="polite">Таблетка везёт к тыльной стороне секции кассету с заказами №1–4.</p>
+
+  <script>
+    (() => {
+      const root = document.getElementById('barsuk-cassette-3d');
+      const canvas = root.querySelector('canvas');
+      const ctx = canvas.getContext('2d');
+      const probe = root.querySelector('.cassette-colour');
+      const status = root.querySelector('.cassette-status');
+      const play = root.querySelector('[data-play]');
+      const steps = [...root.querySelectorAll('[data-step]')];
+
+      if (!ctx) {
+        status.textContent = 'Трёхмерная схема недоступна в этом браузере.';
+        [play, ...steps].forEach(button => { button.disabled = true; });
+        return;
+      }
+
+      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+      const darkMode = matchMedia('(prefers-color-scheme: dark)');
+      const deck = .31;
+      const dockX = -.56;
+      const storageX = .55;
+      const stopX = -1.20;
+      const pocketX = -1.69;
+      const pocketY = 1.38;
+      const leftExit = -4.26;
+      const turn = -Math.PI / 2;
+      const levels = [1.62, 1.22, .82, .42];
+      const arrivals = { dock: 1.05, transfer: 1.26, secured: 2.55, leave: 2.78, clear: 4.02, next: 7.28, wait: 9.30 };
+      const extractionTime = .73;
+      const exchange = {
+        lastPickup: 9.98, empty: 10.72, back: 11.45, turnIn: 12.06, parked: 13.02,
+        collectDock: 14.06, pull: 14.30, collected: 15.46, takeAway: 15.78, laneClear: 17.08,
+        exitPocket: 18.03, turnOut: 18.64, redock: 19.58, push: 19.82, loaded: 21,
+        depart: 21.3, done: 22.63,
+      };
+      const pickups = new Map([[3, 4.12], [1, 5.14], [4, 6.20], [2, exchange.lastPickup]]);
+      // The carrier turns toward the lane before backing into the pocket, so it can drive straight out.
+      const carrierPath = [
+        [arrivals.next, -2.89, 0, 0], [arrivals.wait, stopX, 0, 0],
+        [exchange.empty, stopX, 0, 0], [exchange.back, pocketX, 0, 0],
+        [exchange.turnIn, pocketX, 0, turn], [exchange.parked, pocketX, pocketY, turn],
+        [exchange.laneClear, pocketX, pocketY, turn], [exchange.exitPocket, pocketX, 0, turn],
+        [exchange.turnOut, pocketX, 0, 0], [exchange.redock, dockX, 0, 0],
+        [exchange.depart, dockX, 0, 0], [exchange.done, leftExit, 0, 0],
+      ];
+      const stageRanges = {
+        load: [0, arrivals.clear - .02, 2.04],
+        pickup: [arrivals.clear, arrivals.next - .02, 7.09],
+        wait: [arrivals.next, arrivals.wait, arrivals.wait],
+        exchange: [arrivals.wait, exchange.done],
+      };
+      const descriptions = [
+        [0, 'Таблетка везёт к тыльной стороне секции кассету с заказами №1–4.'],
+        [arrivals.transfer, 'Кассета целиком переезжает с таблетки в охлаждаемую секцию.'],
+        [arrivals.secured, 'Кассета в секции. Таблетка может уехать за следующей партией.'],
+        [arrivals.clear, 'Курьеры забирают заказы с фасада по одному. Сначала №3, затем №1 и №4.'],
+        [7.03, 'Заказ №2 остался в кассете. Три ячейки уже свободны.'],
+        [arrivals.next, 'Таблетка подвозит следующую кассету с заказами №5–8.'],
+        [arrivals.wait, 'Следующая кассета ждёт. Заказ №2 ещё в секции, и первая кассета занимает весь отсек.'],
+        [exchange.lastPickup, 'Курьер забирает заказ №2 с фасада.'],
+        [exchange.empty, 'Первая кассета пуста. Таблетка с новой партией отъезжает в боковой карман.'],
+        [exchange.parked, 'Заказы №5–8 ждут в боковом кармане. К доку едет свободная таблетка.'],
+        [exchange.pull, 'Свободная таблетка забирает пустую кассету через тот же док.'],
+        [exchange.takeAway, 'Вторая таблетка вывозит пустую кассету. Новая партия ждёт в кармане.'],
+        [exchange.laneClear, 'Проезд свободен. Таблетка с новой партией возвращается к доку.'],
+        [exchange.push, 'Кассета с заказами №5–8 заезжает в освободившуюся секцию.'],
+        [exchange.loaded, 'Новая кассета в секции. Таблетка освобождает док.'],
+        [exchange.done, 'Заказы №5–8 готовы к выдаче. Док свободен.'],
+      ];
+      const stills = [0, arrivals.dock, 2.04, arrivals.secured, arrivals.clear, 4.52, 4.86, 5.54, 5.88, 6.60, 7.03, 8.30, arrivals.wait,
+        exchange.lastPickup + .42, exchange.empty, exchange.parked + .47, exchange.pull + .57, exchange.takeAway + .49,
+        exchange.laneClear + .45, exchange.push + .63, exchange.loaded, exchange.done];
+      const faceIndices = [[1, 2, 6, 5], [2, 3, 7, 6], [4, 5, 6, 7]];
+      const headingAngle = .51;
+      const tilt = .57;
+      const cos = Math.cos(headingAngle);
+      const sin = Math.sin(headingAngle);
+      const tiltSin = Math.sin(tilt);
+      const tiltCos = Math.cos(tilt);
+      const world = ([x, y, z]) => {
+        const depth = sin * x + cos * y;
+        return [cos * x - sin * y, tiltSin * depth - tiltCos * z, tiltCos * depth + tiltSin * z];
+      };
+
+      let width = 0, height = 0, scale = 1, originX = 0, originY = 0, palette, font;
+      let time = 0, view = '', playback = null, frame = 0, resumeTo = 0;
+
+      function ramp(value, start, end) {
+        const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
+        return t * t * (3 - 2 * t);
+      }
+
+      function move(from, to, t, start, end) {
+        return from + (to - from) * ramp(t, start, end);
+      }
+
+      function pose(x, y = 0, yaw = 0) {
+        return { x, y, cos: Math.cos(yaw), sin: Math.sin(yaw) };
+      }
+
+      function pointAt([x, y, z], p) {
+        return [p.x + x * p.cos - y * p.sin, p.y + x * p.sin + y * p.cos, z];
+      }
+
+      function carrierPose(t) {
+        const next = carrierPath.findIndex(([when]) => when > t);
+        if (next < 1) return pose(...carrierPath.at(-1).slice(1));
+        const from = carrierPath[next - 1], to = carrierPath[next];
+        return pose(...from.slice(1).map((value, i) => move(value, to[i + 1], t, from[0], to[0])));
+      }
+
+      function colours() {
+        function resolve(value) {
+          probe.style.color = value;
+          return getComputedStyle(probe).color;
+        }
+
+        const styles = getComputedStyle(root);
+        const size = parseFloat(styles.getPropertyValue('--font-size-base')) || 14;
+        font = '500 ' + size + 'px ' + styles.fontFamily;
+        const tokens = ['edge', 'background', 'foreground', 'floor', 'shell', 'frame', 'rack', 'tablet', 'tote',
+          'robot-line', 'courier-line', 'courier-floor', 'pocket'];
+        palette = Object.fromEntries(tokens.map(key => [key, resolve('var(--' + key + ')')]));
+        for (const material of ['shell', 'frame', 'rack', 'tablet', 'tote', 'courier-line', 'robot-line']) {
+          const base = 'var(--' + material + ')';
+          palette[material + '-front'] = resolve('color-mix(in srgb, ' + base + ' 90%, var(--foreground))');
+          palette[material + '-top'] = resolve('color-mix(in srgb, ' + base + ' 76%, var(--background))');
+        }
+      }
+
+      function project(point) {
+        const [x, y] = world(point);
+        return [originX + x * scale, originY + y * scale];
+      }
+
+      function stroke(points, color, size = 1, dash = []) {
+        ctx.beginPath();
+        points.forEach((point, index) => index ? ctx.lineTo(...point) : ctx.moveTo(...point));
+        ctx.strokeStyle = color;
+        ctx.lineWidth = size;
+        ctx.setLineDash(dash);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      function polygon(points, fill, edge) {
+        ctx.beginPath();
+        points.forEach((point, index) => index ? ctx.lineTo(...point) : ctx.moveTo(...point));
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (edge) {
+          ctx.strokeStyle = edge;
+          ctx.lineWidth = .7;
+          ctx.stroke();
+        }
+      }
+
+      function floor(x1, x2, color, y1 = -.81, y2 = .81) {
+        polygon([[x1,y1,0],[x2,y1,0],[x2,y2,0],[x1,y2,0]].map(project), color, palette.edge);
+      }
+
+      function arrow(from, to, color) {
+        const a = project(from), b = project(to);
+        const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        const wing = offset => [b[0] - 7 * Math.cos(angle + offset), b[1] - 7 * Math.sin(angle + offset)];
+        stroke([a, b], color, 1.5, [4, 3]);
+        stroke([wing(-.55), b, wing(.55)], color, 1.5);
+      }
+
+      function label(point, words, offset = 0, halo = palette.background) {
+        const [x, y] = project(point);
+        const baseline = y + offset;
+        ctx.font = font;
+        const halfWidth = ctx.measureText(words).width / 2;
+        if (x + halfWidth < 0 || x - halfWidth > width || baseline < 8 || baseline > height - 7) return;
+        const anchor = Math.max(4 + halfWidth, Math.min(width - 4 - halfWidth, x));
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3;
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = halo;
+        ctx.strokeText(words, anchor, baseline);
+        ctx.fillStyle = palette.foreground;
+        ctx.fillText(words, anchor, baseline);
+      }
+
+      function drawSolids(solids) {
+        const faces = [];
+        for (const [x, y, z, length, depth, height, material, orientation] of solids) {
+          const corners = [[x,y,z],[x+length,y,z],[x+length,y+depth,z],[x,y+depth,z],
+            [x,y,z+height],[x+length,y,z+height],[x+length,y+depth,z+height],[x,y+depth,z+height]];
+          const colours = [material + '-front', material, material + '-top'];
+          const reverseX = orientation && sin * orientation.cos + cos * orientation.sin < 0;
+          faceIndices.forEach((indices, index) => {
+            const side = index === 0 && reverseX ? [0, 3, 7, 4] : indices;
+            const points = side.map(corner => {
+              const point = corners[corner];
+              return orientation ? pointAt(point, orientation) : point;
+            });
+            const average = points.reduce((sum, point) => sum + world(point)[2], 0) / points.length;
+            faces.push({ points, depth: average, fill: palette[colours[index]] || palette[material] });
+          });
+        }
+        faces.sort((a, b) => a.depth - b.depth);
+        for (const face of faces) polygon(face.points.map(project), face.fill, palette.edge);
+      }
+
+      function sceneAt(t) {
+        const solids = [], labels = [];
+        const box = (...dimensions) => solids.push(dimensions);
+
+        // Expose the side of the cold section in the cutaway. The frame at +X is the pickup face.
+        box(0, -.58, .035, 1.14, 1.16, .21, 'shell');
+        box(0, -.58, .24, 1.14, .09, 1.84, 'shell');
+        box(.02, -.58, 2.03, 1.10, .27, .07, 'shell');
+        box(1.06, -.57, .23, .085, .095, 1.87, 'frame');
+        box(1.06, .435, .23, .085, .095, 1.87, 'frame');
+        for (const z of [.31, .72, 1.12, 1.52, 1.93]) {
+          box(1.071, -.48, z, .053, .92, .037, 'frame');
+        }
+        for (const y of [-.34, .25]) {
+          box(-.13, y, .245, .30, .09, .064, 'rack');
+          box(.13, y, .263, .85, .086, .046, 'rack');
+        }
+        for (let x = -.11; x < .12; x += .052) {
+          box(x, -.247, .288, .027, .49, .021, 'tablet');
+        }
+
+        function tablet(position, accent = 'robot-line') {
+          const part = (...dimensions) => box(...dimensions, position);
+          for (const dy of [-.32, .22]) {
+            for (const dx of [-.32, .23]) part(dx, dy, .015, .12, .10, .095, 'rack');
+          }
+          part(-.45, -.35, .07, .90, .70, .158, 'tablet');
+          part(-.43, -.34, .228, .86, .68, .082, 'tablet');
+          part(-.23, .346, .16, .29, .012, .021, accent);
+        }
+
+        function cassette(position, firstOrder) {
+          const part = (...dimensions) => box(...dimensions, position);
+          part(-.38, -.385, deck, .76, .77, .046, 'rack');
+          for (const dx of [-.371, .34]) {
+            for (const y of [-.377, .344]) {
+              part(dx, y, deck + .045, .034, .033, 1.56, 'rack');
+            }
+          }
+          levels.forEach((z, index) => {
+            part(-.36, -.353, z - .029, .72, .70, .028, 'rack');
+            const order = firstOrder + index;
+            const pickup = pickups.get(order);
+            const take = pickup ? ramp(t, pickup, pickup + extractionTime) : 0;
+            if (take >= 1) return;
+            const toteX = 1.34 * take;
+            part(toteX - .31, -.287, z, .62, .574, .204, 'tote');
+            part(toteX - .326, -.301, z + .183, .652, .602, .027, 'tote');
+            labels.push([...pointAt([toteX, .306, z + .108], position), order]);
+          });
+          part(-.375, -.376, 1.904, .751, .75, .034, 'rack');
+        }
+
+        if (t < arrivals.clear) {
+          const x = t < arrivals.leave ? move(-1.68, dockX, t, 0, arrivals.dock) : move(dockX, -2.99, t, arrivals.leave, arrivals.clear);
+          tablet(pose(x));
+          cassette(pose(t < arrivals.transfer ? x : move(dockX, storageX, t, arrivals.transfer, arrivals.secured)), 1);
+        } else if (t < exchange.pull) {
+          cassette(pose(storageX), 1);
+        }
+
+        if (t >= exchange.parked && t < exchange.laneClear) {
+          const x = t < exchange.takeAway ? move(leftExit, dockX, t, exchange.parked, exchange.collectDock)
+            : move(dockX, leftExit, t, exchange.takeAway, exchange.laneClear);
+          tablet(pose(x), 'frame');
+          if (t >= exchange.pull) {
+            const cassetteX = t < exchange.collected ? move(storageX, dockX, t, exchange.pull, exchange.collected) : x;
+            cassette(pose(cassetteX), 1);
+          }
+        }
+
+        if (t >= arrivals.next && t < exchange.done) {
+          const position = carrierPose(t);
+          tablet(position);
+          if (t < exchange.push) cassette(position, 5);
+        }
+        if (t >= exchange.push) cassette(pose(move(dockX, storageX, t, exchange.push, exchange.loaded)), 5);
+        return { solids, labels };
+      }
+
+      function paint() {
+        if (!width || !height) return;
+        ctx.clearRect(0, 0, width, height);
+        const current = playback && reducedMotion.matches ? stills.findLast(still => still <= time) : time;
+        const exchanging = current >= exchange.empty;
+        floor(-2.54, 1.145, palette.floor);
+        floor(-2.31, -.97, palette.pocket, .81, 1.98);
+        floor(1.145, 2.28, palette['courier-floor']);
+        if (exchanging && current < exchange.parked) {
+          arrow([-.85,.59,.008],[pocketX,.59,.008],palette['robot-line']);
+          arrow([pocketX,.66,.008],[pocketX,1.86,.008],palette['robot-line']);
+        } else if (exchanging && current < exchange.laneClear) {
+          const leaving = current >= exchange.takeAway;
+          arrow([leaving ? -.76 : -2.42,.51,.008],[leaving ? -2.42 : -.76,.51,.008],palette.frame);
+        } else if (exchanging && current < exchange.exitPocket) {
+          arrow([pocketX,1.83,.008],[pocketX,.51,.008],palette['robot-line']);
+        } else if (current >= exchange.depart && current < exchange.done) {
+          arrow([-.82,.57,.008],[-2.42,.57,.008],palette['robot-line']);
+        } else if (current >= arrivals.leave && current < arrivals.clear) {
+          arrow([-.88,.56,.008],[-1.91,.56,.008],palette['robot-line']);
+        } else if (current < exchange.push) {
+          const limit = current >= arrivals.next && !exchanging ? -.73 : -.15;
+          arrow([-2.21,.56,.008],[limit,.56,.008],palette['robot-line']);
+        }
+        arrow([1.37,.59,.008],[2.13,.59,.008],palette['courier-line']);
+        if (current >= arrivals.next && !exchanging) {
+          stroke([[-.64,-.53,.012],[-.64,.53,.012]].map(project), palette['robot-line'], 2);
+        }
+
+        const scene = sceneAt(current);
+        drawSolids(scene.solids);
+        for (const [x, y, z, order] of scene.labels) {
+          label([x, y, z], String(order), 0, palette.tote);
+        }
+        label([.57, -.43, 2.09], width < 470 ? 'Холодная секция' : 'Охлаждаемая секция', -15);
+        label([-.09, .57, 0], 'Док', 13);
+        label([pocketX, 1.98, 0], width < 470 ? 'Карман' : 'Боковой карман', 13);
+        label([1.71, .81, 0], width < 470 ? 'С фасада' : 'Выдача с фасада', 13);
+      }
+
+      function resize() {
+        const bounds = canvas.getBoundingClientRect();
+        width = bounds.width;
+        height = bounds.height;
+        if (!width || !height) return;
+        const ratio = Math.min(devicePixelRatio || 1, 2);
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+        const left = world([-2.31, 1.98, 0])[0];
+        const right = world([2.28, -.81, 0])[0];
+        const top = world([-1.93, -.38, 1.94])[1];
+        const bottom = world([2.28, .81, 0])[1];
+        scale = Math.min((width - 20) / (right - left), (height - 49) / (bottom - top));
+        originX = (width - (right + left) * scale) / 2;
+        originY = (height - (top + bottom) * scale) / 2;
+        paint();
+      }
+
+      function update() {
+        const current = playback && reducedMotion.matches ? stills.findLast(still => still <= time) : time;
+        const words = descriptions.findLast(([start]) => start <= current)[1];
+        if (status.textContent !== words) status.textContent = words;
+        const caption = playback ? 'Пауза' : resumeTo > time ? 'Продолжить' : 'Весь цикл';
+        if (play.textContent !== caption) play.textContent = caption;
+        for (const button of steps) {
+          const pressed = String(button.dataset.step === view);
+          if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+        }
+        paint();
+      }
+
+      function remember() {
+        window.openai?.setWidgetState?.({
+          modelContent: { step: view || 'full', orders: [1, 2, 3, 4, 5, 6, 7, 8] },
+          privateContent: { time, view },
+        })?.catch(() => {});
+      }
+
+      function tick(now) {
+        if (!playback) return;
+        playback.start ??= now;
+        time = Math.min(playback.end, playback.from + (now - playback.start) / 1000);
+        if (time >= playback.end) {
+          playback = null;
+          resumeTo = 0;
+          remember();
+        } else {
+          frame = requestAnimationFrame(tick);
+        }
+        update();
+      }
+
+      function start(from, end, selected) {
+        cancelAnimationFrame(frame);
+        time = from;
+        view = selected;
+        resumeTo = 0;
+        playback = { from, end, start: null };
+        update();
+        frame = requestAnimationFrame(tick);
+      }
+
+      function pause() {
+        cancelAnimationFrame(frame);
+        resumeTo = playback.end;
+        if (reducedMotion.matches) time = stills.findLast(still => still <= time);
+        playback = null;
+        update();
+        remember();
+      }
+
+      play.addEventListener('click', () => {
+        if (playback) pause();
+        else if (resumeTo > time) start(time, resumeTo, view);
+        else start(0, exchange.done, '');
+      });
+
+      for (const button of steps) {
+        button.addEventListener('click', () => {
+          const step = button.dataset.step;
+          const [from, end, still] = stageRanges[step];
+          if (reducedMotion.matches && Number.isFinite(still)) {
+            cancelAnimationFrame(frame);
+            playback = null;
+            resumeTo = 0;
+            time = still;
+            view = step;
+            update();
+            remember();
+          } else {
+            start(from, end, step);
+          }
+        });
+      }
+
+      function restore(state) {
+        if (playback) return;
+        const saved = state?.privateContent;
+        if (!saved || !Number.isFinite(saved.time)) return;
+        view = Object.hasOwn(stageRanges, saved.view) ? saved.view : '';
+        time = Math.max(0, Math.min(exchange.done, saved.time));
+        update();
+      }
+
+      addEventListener('openai:set_globals', event => {
+        colours();
+        restore(event.detail?.globals?.widgetState);
+        paint();
+      });
+      darkMode.addEventListener('change', () => { colours(); paint(); });
+      reducedMotion.addEventListener('change', update);
+      document.addEventListener('visibilitychange', () => { if (document.hidden && playback) pause(); });
+      colours();
+      restore(window.openai?.widgetState);
+      new ResizeObserver(resize).observe(canvas);
+      resize();
+    })();
+  </script>
+</section>
+</body>
+</html>

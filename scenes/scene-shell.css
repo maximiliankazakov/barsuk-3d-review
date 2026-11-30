@@ -1,0 +1,29 @@
+:root {
+  color-scheme: light dark;
+  background: var(--background);
+}
+
+html > body {
+  width: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding: clamp(12px, 3vw, 32px);
+}
+
+:root[data-scene-embed] {
+  background: transparent;
+}
+
+:root[data-scene-embed] > body {
+  max-width: none;
+  padding: 0;
+}
+
+:root[data-scene-embed] > body > section > h2:first-of-type {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

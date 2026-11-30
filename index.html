@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Три приоритетные схемы и 14 интерактивных анимаций для зоны выдачи проекта «Барсук».">
+  <meta name="theme-color" content="#f3f6f8">
+  <title>Барсук — схемы зоны выдачи</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./gallery.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#viewer">К анимации</a>
+  <header class="site-header">
+    <div class="shell masthead">
+      <a class="brand" href="./">Барсук</a>
+      <nav aria-label="Разделы">
+        <a href="#priorities">Три варианта</a>
+        <a href="#gallery" data-view="gallery">Все 14 сцен</a>
+        <a href="#pilot">Пилот</a>
+      </nav>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">Схемы зоны выдачи</h1>
+      <p>На эскизе в 25 м² стоят шесть холодильников. Посмотрите, как заказ попадает в холод и как курьер забирает его с фасада.</p>
+    </section>
+
+    <div class="workbench" id="priorities">
+      <section class="options" aria-labelledby="priorities-title">
+        <h2 id="priorities-title">Три приоритетных варианта</h2>
+        <ul class="shortlist">
+          <li>
+            <a href="#cassette" data-view="cassette">
+              <strong>Выдача прямо из кассеты</strong>
+              <span>Первый макет. Курьер забирает свою тару с фасада. Один задержанный заказ может занять всю кассету.</span>
+            </a>
+          </li>
+          <li>
+            <a href="#fast" data-view="fast">
+              <strong>Один холодильник для быстрой выдачи</strong>
+              <span>Заказ идёт в быструю ячейку по сигналу о прибытии курьера. Нужны свободная ячейка и надёжный сигнал.</span>
+            </a>
+          </li>
+          <li>
+            <a href="#overhead" data-view="overhead" aria-current="true">
+              <strong>Один док и верхняя каретка</strong>
+              <span>Развитие варианта с локальным загрузчиком. Каретка раскладывает тары по ячейкам обоих рядов.</span>
+            </a>
+          </li>
+        </ul>
+        <a class="gallery-link" href="#gallery" data-view="gallery">Смотреть все 14 сцен</a>
+      </section>
+      <section class="viewer" id="viewer" aria-labelledby="viewer-title">
+        <header class="viewer-header">
+          <div>
+            <h2 id="viewer-title" tabindex="-1">Один док и верхняя каретка</h2>
+            <p id="viewer-note">Посмотрите режимы «Вся партия», «Ожидание и обмен» и «Ход под балкой».</p>
+          </div>
+          <div class="viewer-links">
+            <a id="related-scene" class="plain-link" href="#loader">Сцена с напольным загрузчиком</a>
+            <a id="open-scene" class="plain-link" href="./scenes/overhead.html" target="_blank" rel="noopener">Открыть отдельно</a>
+          </div>
+        </header>
+        <iframe id="scene-frame" title="Один док и верхняя каретка" src="./scenes/overhead.html?embed=1"></iframe>
+      </section>
+    </div>
+
+    <section id="pilot" class="lower" aria-labelledby="pilot-title">
+      <div>
+        <h2 id="pilot-title">Пилот на одном холодильнике</h2>
+        <p>Одна Reeman ABOT40B, один док. В 2.2 сотрудник переносит тару к фасаду. В 2.1 приёмник, лифт и толкатель подают её с тыла.</p>
+      </div>
+      <div class="links">
+        <a href="#manual" data-view="manual">2.2 · Ручная приёмка</a>
+        <a href="#lift" data-view="lift">2.1 · Лифт с толкателем</a>
+        <a href="#layout" data-view="layout">План пилота</a>
+      </div>
+    </section>
+    <section class="lower" aria-labelledby="check-title">
+      <div>
+        <h2 id="check-title">Что проверить на месте</h2>
+        <p>Для каретки 120 мест получаются при четырёх ярусах по пять ячеек в каждом шкафу. Под балкой 2,70 м нужен компактный узел. Площадку для дока и ожидания таблетки проверяем снаружи контура.</p>
+      </div>
+      <div class="links">
+        <a href="#storage" data-view="storage">План вместимости</a>
+        <a href="#exchange" data-view="exchange">План обмена кассет</a>
+      </div>
+    </section>
+    <footer>Габариты и движение показаны по проектным эскизам. Компоновку и зазоры нужно подтвердить обмерами.</footer>
+  </main>
+</body>
+</html>

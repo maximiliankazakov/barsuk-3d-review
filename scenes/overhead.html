@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="ru" data-scene-page="overhead">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; object-src 'none'">
+  <title>Четыре тары из одного дока · Барсук</title>
+  <link rel="stylesheet" href="./visualize.css">
+  <link rel="stylesheet" href="./scene-shell.css">
+  <script src="./scene-host.js"></script>
+</head>
+<body>
+<section id="barsuk-addressed-3d" aria-labelledby="barsuk-addressed-3d-title">
+  <style>
+    #barsuk-addressed-3d {
+      --edge: color-mix(in srgb, var(--foreground) 36%, var(--background));
+      --slab: color-mix(in srgb, var(--foreground) 5%, var(--background));
+      --steel: color-mix(in srgb, var(--foreground) 22%, var(--background));
+      --shelf: color-mix(in srgb, var(--blue) 16%, var(--background));
+      --rail: color-mix(in srgb, var(--blue) 32%, var(--background));
+      --mechanism: color-mix(in srgb, var(--blue) 76%, var(--foreground));
+      --target: color-mix(in srgb, var(--blue) 42%, var(--background));
+      --tote: color-mix(in srgb, var(--orange) 57%, var(--background));
+      --tote-edge: color-mix(in srgb, var(--orange) 52%, var(--foreground));
+      --walk: color-mix(in srgb, var(--green) 9%, var(--background));
+      --walk-line: color-mix(in srgb, var(--green) 62%, var(--foreground));
+      --wait-bay: color-mix(in srgb, var(--orange) 14%, var(--background));
+      --clash: color-mix(in srgb, var(--destructive) 75%, var(--foreground));
+      color: var(--foreground);
+    }
+    #barsuk-addressed-3d .sort-note { margin-top: calc(var(--font-size-base) * .4); }
+    #barsuk-addressed-3d canvas { display: block; width: 100%; height: clamp(248px, 54vw, 390px); }
+    #barsuk-addressed-3d .sort-probe { position: absolute; visibility: hidden; pointer-events: none; }
+    #barsuk-addressed-3d .sort-controls { margin-top: calc(var(--font-size-base) * .35); }
+    #barsuk-addressed-3d [data-beam-run][aria-pressed="true"] {
+      color: var(--foreground);
+      background: var(--shelf);
+      border-color: var(--mechanism);
+    }
+    #barsuk-addressed-3d .sort-options {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 16rem);
+      align-items: center;
+      gap: calc(var(--font-size-base) * .65);
+      margin-top: calc(var(--font-size-base) * .65);
+    }
+    #barsuk-addressed-3d .sort-options[hidden] { display: none; }
+    #barsuk-addressed-3d .sort-status { margin-top: calc(var(--font-size-base) * .6); min-block-size: 3em; }
+    @media (max-width: 420px) {
+      #barsuk-addressed-3d .sort-status { min-block-size: 4.5em; }
+    }
+  </style>
+
+  <h2 id="barsuk-addressed-3d-title">Четыре тары из одного дока</h2>
+  <p class="text-small sort-note">25 м² · 6 шкафов · 4 уровня по 6 ячеек</p>
+  <canvas role="img" aria-label="Зона выдачи в разрезе. Каретка раскладывает четыре тары по обоим рядам. Следующая таблетка ждёт в боковом кармане. После раскладки пустая кассета уезжает через общий док и уступает место новой."></canvas>
+  <span class="sort-probe" aria-hidden="true"></span>
+  <div class="viz-controls sort-controls" aria-label="Ход раскладки">
+    <button type="button" class="btn btn-primary" data-play>Вся партия</button>
+    <button type="button" class="btn" data-exchange aria-pressed="false">Ожидание и обмен</button>
+    <button type="button" class="btn" data-beam-run aria-pressed="false">Ход под балкой</button>
+    <button type="button" class="btn" data-heights aria-pressed="false">Высоты</button>
+    <button type="button" class="btn" data-tote="0" aria-pressed="false">Тара 1</button>
+    <button type="button" class="btn" data-tote="1" aria-pressed="false">Тара 2</button>
+    <button type="button" class="btn" data-tote="2" aria-pressed="false">Тара 3</button>
+    <button type="button" class="btn" data-tote="3" aria-pressed="false">Тара 4</button>
+  </div>
+  <label class="sort-options text-small" data-height-options hidden>Компоновка
+    <select class="form-select" data-height-scenario>
+      <option value="shortHead" selected>Компактная каретка</option>
+      <option value="compact">Низкий корпус · 2,70 м</option>
+      <option value="lowered">Только опустить</option>
+      <option value="baseline">Исходная · 2,90 м</option>
+    </select>
+  </label>
+  <p class="sort-status" aria-live="polite">Четыре тары ждут в кассете у дока за шкафом №1.</p>
+
+  <script>
+    (() => {
+      const root = document.getElementById('barsuk-addressed-3d');
+      const canvas = root.querySelector('canvas');
+      const ctx = canvas.getContext('2d');
+      const play = root.querySelector('[data-play]');
+      const swap = root.querySelector('[data-exchange]');
+      const beamRun = root.querySelector('[data-beam-run]');
+      const dimensions = root.querySelector('[data-heights]');
+      const dimensionOptions = root.querySelector('[data-height-options]');
+      const dimensionSelect = root.querySelector('[data-height-scenario]');
+      const buttons = [...root.querySelectorAll('[data-tote]')];
+      const status = root.querySelector('.sort-status');
+      const probe = root.querySelector('.sort-probe');
+      const sortingAlt = canvas.getAttribute('aria-label');
+      if (!ctx) {
+        status.textContent = 'Трёхмерный вид недоступен в этом браузере.';
+        [play, swap, beamRun, dimensions, ...buttons].forEach(button => { button.disabled = true; });
+        return;
+      }
+
+      const dark = matchMedia('(prefers-color-scheme: dark)');
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+      const dockX = 1.35, dockY = -.57, pickY = -1.25, crossX = .25;
+      const upperRear = .24, lowerRear = 2.88, high = 2.23, bridgeZ = 2.58;
+      const unitWidth = 2.50, pitch = .36, slotStart = .17, slots = 6;
+      const heights = [1.62, 1.24, .86, .48];
+      const travelTime = 7, take = 1.07, lower = 3.65, insert = 4.18, release = 4.86;
+      const retract = 5.02, retracted = 5.35, rise = 5.73;
+      const frameFloor = 2.51;
+      const shelfThickness = .029, cabinetCap = .052, cabinetTop = 2.07 + cabinetCap;
+      const lowerCabinetY = 2.125;
+      const guideBase = bridgeZ + .065, guideThickness = .067, guideTop = guideBase + guideThickness;
+      const bodyHeight = .11, bodyPlate = .013;
+      const forkBaseOffset = .069, heightsMode = -3, beamMode = -4;
+      const withdrawalBelowShelf = .041;
+      const meters = value => value.toFixed(2).replace('.', ',') + ' м';
+      const shelfTop = heights[0] + shelfThickness;
+      const toteBody = .176, toteLipZ = .168, toteLipHeight = .022;
+      const toteHeight = toteLipZ + toteLipHeight;
+      const dropToBeam = guideTop - 2.58;
+      const shortHead = {
+        bodyBase: 2.46, bodyHeight: .085, forkFloor: 2.17,
+        forkOffset: .044, mastOffset: .038, guideOffset: .042, crossHeight: .021,
+        upperRear: .316, lowerRear: 2.815, lowerRearPost: .915,
+      };
+      const heightVariants = {
+        shortHead: { ceiling: 2.70, drop: dropToBeam, caseTop: cabinetTop, ceilingName: 'Балка', head: shortHead },
+        compact: { ceiling: 2.70, drop: dropToBeam, caseTop: 1.98, ceilingName: 'Балка' },
+        lowered: { ceiling: 2.70, drop: dropToBeam, caseTop: cabinetTop, ceilingName: 'Балка' },
+        baseline: { ceiling: 2.90, drop: 0, caseTop: cabinetTop, ceilingName: 'Потолок' },
+      };
+      const centimeters = value => Math.round(value * 100);
+      let heightVariant = 'shortHead';
+
+      function carriageGeometry(assembly) {
+        const { drop, head } = assembly;
+        return {
+          bodyBase: head?.bodyBase ?? frameFloor - drop,
+          bodyHeight: head?.bodyHeight ?? bodyHeight,
+          deck: head ? head.forkFloor + head.forkOffset : high - drop,
+          forkOffset: head?.forkOffset ?? forkBaseOffset,
+          mastOffset: head?.mastOffset ?? .048,
+          guideOffset: head?.guideOffset ?? .052,
+          crossHeight: head?.crossHeight ?? .038,
+        };
+      }
+
+      function heightReading() {
+        const assembly = heightVariants[heightVariant];
+        const { ceiling, drop, caseTop, ceilingName, head } = assembly;
+        const shape = carriageGeometry(assembly);
+        const rail = guideTop - drop, carriage = shape.bodyBase + shape.bodyHeight + bodyPlate;
+        const fork = shape.deck - shape.forkOffset;
+        const gap = fork - caseTop, reserve = ceiling - rail;
+        const carriageRange = meters(shape.bodyBase).replace(' м','') + '–' + meters(carriage);
+        const cargoClearance = Math.min(bridgeZ-drop,shape.bodyBase) - (shape.deck+toteHeight);
+        const zStroke = shape.deck - (heights.at(-1) + shelfThickness - withdrawalBelowShelf);
+        const rangeAlt = 'Высоты от чистого пола. Верхняя полка ' + meters(shelfTop) + ', верх шкафа ' +
+          meters(caseTop) + ', корпус каретки ' + carriageRange + ', верх направляющих ' + meters(rail) +
+          ', низ поднятой вилки ' + meters(fork) + '. ' + ceilingName + ' ' + meters(ceiling) + '.' +
+          (head ? ' Ход вилки по вертикали около ' + meters(zStroke) + '.' : '');
+        let words;
+        if (gap < 0) {
+          words = 'При опускании каретки вилка пересекает габарит прежнего шкафа на ' + centimeters(-gap) +
+            ' см. До балки над направляющими ' + centimeters(reserve) + ' см.';
+        } else if (head) {
+          words = 'От верха рельса до низа поднятой вилки ' + centimeters(rail-fork) +
+            ' см. В эскизе до балки ' + centimeters(reserve) + ' см, над шкафом ' + centimeters(gap) +
+            ' см и над тарой при переезде ' + centimeters(cargoClearance) + ' см. Четыре яруса, 120 мест.';
+        } else if (heightVariant === 'compact') {
+          words = 'В эскизе до балки над направляющими ' + centimeters(reserve) + ' см. Между вилкой и шкафом ' +
+            centimeters(gap) + ' см. Четыре яруса по 5 мест в 6 шкафах дают 120 мест.';
+        } else {
+          words = 'В эскизе от верха шкафа до потолка ' + meters(ceiling-caseTop) + ', в том числе ' + meters(reserve) +
+            ' над направляющими. Между поднятой вилкой и шкафом около ' + centimeters(gap) + ' см.';
+        }
+        return { assembly, rail, carriage, fork, gap, carriageRange, alt: rangeAlt, words };
+      }
+      const pivotY = -1.53, pocketX = 2.725, serviceY = -1.31, exitY = -4.15;
+      const unitStart = number => .50 + unitWidth * ((number - 1) % 3);
+      function slotX(number, column) {
+        // Columns run from left to right when viewed from the aisle.
+        const i = number > 3 ? slots - column : column - 1;
+        return unitStart(number) + slotStart + (i + .5) * pitch;
+      }
+
+      const jobs = [[2,2,6],[5,3,6],[3,1,6],[6,4,6]].map(([number, level, column], i) => ({
+        number, level, column, index: i, order: i + 1, start: i * travelTime,
+        x: slotX(number, column), rear: number > 3 ? lowerRear : upperRear,
+        shelf: number > 3 ? 2.37 : .755,
+        rackZ: .56 + (3 - i) * .34, shelfZ: heights[level - 1] + shelfThickness,
+      }));
+      const sortEnd = jobs.length * travelTime;
+      const beamJob = jobs.at(-1);
+      const beamStart = beamJob.start + lower - .10, beamEnd = beamJob.start + 6.44;
+      const beamAssembly = heightVariants.shortHead;
+      const beamLimit = 'Низ балки ' + meters(beamAssembly.ceiling);
+      const beamReserve = centimeters(beamAssembly.ceiling - (guideTop - beamAssembly.drop));
+      const beamClearance = centimeters(shortHead.forkFloor - beamAssembly.caseTop);
+      const beamAlt = 'Каретка укладывает тару на нижний ярус шкафа №6. Вилка втягивается, поднимается, и каретка едет над шкафами. ' +
+        beamLimit + '. В эскизе зазор над шкафом ' + beamClearance + ' см, над направляющими ' + beamReserve + ' см.';
+      const exchange = {
+        arrival: 18.64, pivot: 19.62, facingBay: 20.07, parked: 20.87,
+        collect: sortEnd + .36, collectDock: 29.53, pull: 29.78, onTablet: 30.96,
+        leave: 31.25, clear: 32.94, back: 33.18, outOfBay: 34.16, aligned: 34.65,
+        atDock: 35.27, push: 35.54, seated: 36.69, depart: 37.03, done: 38.65,
+      };
+      const duration = exchange.done;
+      const bayTurn = Math.PI / 2;
+      // The tablet backs into the pocket and waits clear of the single approach.
+      const incomingPath = [
+        [exchange.arrival,dockX,exitY,0], [exchange.pivot,dockX,pivotY,0],
+        [exchange.facingBay,dockX,pivotY,bayTurn], [exchange.parked,pocketX,pivotY,bayTurn],
+        [exchange.back,pocketX,pivotY,bayTurn], [exchange.outOfBay,dockX,pivotY,bayTurn],
+        [exchange.aligned,dockX,pivotY,0], [exchange.atDock,dockX,serviceY,0],
+        [exchange.depart,dockX,serviceY,0], [exchange.done,dockX,exitY,0],
+      ];
+      const returnPath = [
+        [exchange.collect,dockX,exitY,0], [exchange.collectDock,dockX,serviceY,0],
+        [exchange.leave,dockX,serviceY,0], [exchange.clear,dockX,exitY,0],
+      ];
+      const address = job => '№' + job.number + ' · ' + job.level + '–' + job.column;
+      const mix = (a,b,f) => a + (b - a) * f;
+      function ramp(value, from, to) {
+        const p = Math.max(0, Math.min(1, (value - from) / (to - from)));
+        return p * p * (3 - 2 * p);
+      }
+
+      function framesFor(job, assembly) {
+        const far = job.number > 3;
+        const forwardX = far ? crossX : job.x;
+        const returnX = far ? crossX : dockX;
+        const travelDeck = carriageGeometry(assembly).deck;
+        const nearRear = assembly.head?.upperRear ?? upperRear;
+        const rear = far ? assembly.head?.lowerRear ?? job.rear : nearRear;
+        return [
+          [0, dockX, pickY, pickY, travelDeck],
+          [.52, dockX, pickY, pickY, job.rackZ - .04],
+          [.91, dockX, pickY, dockY, job.rackZ - .04],
+          [take, dockX, pickY, dockY, job.rackZ + .034],
+          [1.56, dockX, pickY, pickY, job.rackZ + .034],
+          [2.13, dockX, pickY, pickY, travelDeck],
+          [2.47, dockX, nearRear, nearRear, travelDeck],
+          [2.84, forwardX, nearRear, nearRear, travelDeck],
+          [3.23, forwardX, rear, rear, travelDeck],
+          [lower, job.x, rear, rear, travelDeck],
+          [insert, job.x, rear, rear, job.shelfZ + .040],
+          [4.66, job.x, rear, job.shelf, job.shelfZ + .040],
+          [release, job.x, rear, job.shelf, job.shelfZ],
+          [retract, job.x, rear, job.shelf, job.shelfZ - withdrawalBelowShelf],
+          [retracted, job.x, rear, rear, job.shelfZ - withdrawalBelowShelf],
+          [rise, job.x, rear, rear, travelDeck],
+          [6.02, returnX, rear, rear, travelDeck],
+          [6.32, returnX, nearRear, nearRear, travelDeck],
+          [6.64, dockX, nearRear, nearRear, travelDeck],
+          [travelTime, dockX, pickY, pickY, travelDeck],
+        ];
+      }
+
+      const poses = new Map(Object.values(heightVariants).map(assembly => [
+        assembly, jobs.map(job => framesFor(job,assembly)),
+      ]));
+      const stills = [0,.96,1.31,1.92,2.65,3.52,4.18,4.64,5.13,5.7,6.5];
+      const beamStills = [beamStart,...[3.95,4.45,4.8,4.98,5.20,5.53,5.72,5.89,6.18]
+        .map(offset => beamJob.start + offset)];
+      const exchangeStills = [exchange.arrival,19.3,20.46,exchange.parked,exchange.collect,29.18,
+        30.41,31.89,exchange.clear,33.82,34.5,36.1,exchange.seated,37.65,duration];
+
+      function poseAt(frames, t) {
+        const next = frames.findIndex(frame => frame[0] > t);
+        if (next === -1) return frames.at(-1).slice(1);
+        if (next === 0) return frames[0].slice(1);
+        const a = frames[next - 1], b = frames[next];
+        const ratio = ramp(t, a[0], b[0]);
+        return a.slice(1).map((value, i) => mix(value, b[i + 1], ratio));
+      }
+
+      function machinePose(x,y,angle = 0) {
+        return {x,y,cos:Math.cos(angle),sin:Math.sin(angle)};
+      }
+
+      function movePoint([x,y,z], pose) {
+        return [pose.x+x*pose.cos-y*pose.sin,pose.y+x*pose.sin+y*pose.cos,z];
+      }
+
+      function sceneAt(t, assembly = heightVariants.baseline) {
+        const index = Math.min(jobs.length - 1, Math.floor(t / travelTime));
+        const job = jobs[index];
+        const local = Math.min(t - job.start,travelTime);
+        const [cx, cy, tip, fz] = poseAt(poses.get(assembly)[index], local);
+        const crates = jobs.map(item => {
+          const elapsed = t - item.start;
+          if (elapsed >= release) return { x: item.x, y: item.shelf, z: item.shelfZ, item, state: 'placed' };
+          if (item === job && elapsed >= .91) {
+            const state = elapsed < take ? 'rack' : 'carried';
+            return { x: cx, y: tip, z: Math.max(elapsed < take ? item.rackZ : 0, fz), item, state };
+          }
+          return { x: dockX, y: dockY, z: item.rackZ, item, state: 'rack' };
+        });
+        const incoming = t >= exchange.arrival && t < duration ? machinePose(...poseAt(incomingPath,t)) : null;
+        const remover = t >= exchange.collect && t < exchange.clear ? machinePose(...poseAt(returnPath,t)) : null;
+        const oldRackY = t < exchange.onTablet ? mix(dockY,serviceY,ramp(t,exchange.pull,exchange.onTablet)) : remover?.y;
+        const oldRack = t < exchange.clear ? machinePose(dockX,oldRackY) : null;
+        const newRack = t < exchange.push ? incoming : machinePose(dockX,mix(serviceY,dockY,ramp(t,exchange.push,exchange.seated)));
+        const dockLocked = t < exchange.pull || t >= exchange.seated;
+        return { job, local, cx, cy, tip, fz, crates, incoming, remover, oldRack, newRack, dockLocked };
+      }
+
+      const cos = Math.cos(-.36), sin = Math.sin(-.36);
+      const tiltSin = Math.sin(.72), tiltCos = Math.cos(.72);
+      function world([x,y,z]) {
+        const depth = sin * x + cos * y;
+        return [cos*x - sin*y, tiltSin*depth - tiltCos*z, tiltCos*depth + tiltSin*z];
+      }
+
+      let width = 0, height = 0, camera, palette, font, fontSize;
+      let time = 0, selected = -1, playback = null, resume = null, frame = 0;
+      function colours() {
+        const style = getComputedStyle(root);
+        fontSize = parseFloat(style.getPropertyValue('--font-size-base')) || 14;
+        font = '500 ' + fontSize + 'px ' + style.fontFamily;
+        const tokens = ['background', 'foreground', 'edge', 'slab', 'steel', 'shelf', 'rail', 'mechanism',
+          'target', 'tote', 'tote-edge', 'walk', 'walk-line', 'wait-bay', 'clash'];
+        palette = Object.fromEntries(tokens.map(key => {
+          probe.style.color = 'var(--' + key + ')';
+          return [key, getComputedStyle(probe).color];
+        }));
+      }
+
+      function fit(a, b, insetX = 30, insetY = 42, extra = []) {
+        const points = [a[0],b[0]].flatMap(x => [a[1],b[1]].flatMap(y => [a[2],b[2]].map(z => world([x,y,z]))));
+        points.push(...extra.map(world));
+        const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+        const left = Math.min(...xs), right = Math.max(...xs);
+        const top = Math.min(...ys), bottom = Math.max(...ys);
+        return [(left + right) / 2, (top + bottom) / 2, Math.min((width - insetX)/(right-left), (height-insetY)/(bottom-top))];
+      }
+
+      function project(point) {
+        const [x,y] = world(point);
+        return [width/2 + (x-camera[0])*camera[2], height/2 + (y-camera[1])*camera[2]];
+      }
+
+      function poly(points, fill, edge, alpha = 1) {
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        points.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p));
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (edge) {
+          ctx.strokeStyle = edge;
+          ctx.lineWidth = .72;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function stroke(points, color, size = 1, dash = []) {
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        points.forEach((p,i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p));
+        ctx.strokeStyle = color;
+        ctx.lineWidth = size;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      function arrow(a,b,color,dash = []) {
+        const start = project(a), end = project(b);
+        const angle = Math.atan2(end[1]-start[1],end[0]-start[0]);
+        const wing = offset => [end[0]-7*Math.cos(angle+offset),end[1]-7*Math.sin(angle+offset)];
+        stroke([start,end],color,1.75,dash);
+        stroke([wing(-.55),end,wing(.55)],color,1.75);
+      }
+
+      function flat(x,y,l,d,fill) {
+        poly([[x,y,0],[x+l,y,0],[x+l,y+d,0],[x,y+d,0]].map(project),fill,palette.edge);
+      }
+
+      function label(point, text, dx = 0, dy = 0) {
+        const [x,y] = project(point);
+        ctx.font = font;
+        const half = ctx.measureText(text).width / 2;
+        const a = x + dx, b = y + dy;
+        if (a + half < 0 || a - half > width || b < 9 || b > height-7) return;
+        const bounded = Math.max(half+4,Math.min(width-half-4,a));
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.strokeStyle = palette.background;
+        ctx.lineWidth = 3.5;
+        ctx.lineJoin = 'round';
+        ctx.strokeText(text,bounded,b);
+        ctx.fillStyle = palette.foreground;
+        ctx.fillText(text,bounded,b);
+      }
+
+      const faces = [[0,3,7,4],[3,2,6,7],[4,5,6,7]];
+      function drawSolids(solids) {
+        const mesh = [];
+        for (const [x,y,z,l,d,h,material,alpha,pose] of solids) {
+          const corners = [[x,y,z],[x+l,y,z],[x+l,y+d,z],[x,y+d,z],[x,y,z+h],[x+l,y,z+h],[x+l,y+d,z+h],[x,y+d,z+h]];
+          const shades = [material === 'tote' ? 'tote-edge' : material, material, material];
+          const switchFace = pose && sin*pose.cos+cos*pose.sin > 0;
+          faces.forEach((face,i) => {
+            const side = i === 0 && switchFace ? [1,2,6,5] : face;
+            const points = side.map(index => pose ? movePoint(corners[index],pose) : corners[index]);
+            const depth = points.reduce((sum,p) => sum + world(p)[2],0) / 4;
+            mesh.push({points,depth,fill:palette[shades[i]],alpha,edge:material === 'tote' ? palette['tote-edge'] : palette.edge});
+          });
+        }
+        mesh.sort((a,b) => a.depth-b.depth);
+        for (const face of mesh) poly(face.points.map(project),face.fill,face.edge,face.alpha);
+      }
+
+      function solidsFor(scene, dockFocus, shelfFocus, assembly = heightVariants.baseline) {
+        const { job, cx, cy, tip, fz, crates } = scene;
+        const { drop, caseTop } = assembly;
+        const head = carriageGeometry(assembly);
+        const caseReduction = cabinetTop - caseTop;
+        const solids = [];
+        const box = (x,y,z,l,d,h,material,alpha = 1,pose) => solids.push([x,y,z,l,d,h,material,alpha,pose]);
+
+        function shelfSupports(x,y,z,d,material,alpha,pose) {
+          for (const [offset,w] of [[-.172,.048],[-.044,.088],[.124,.048]]) {
+            box(x+offset,y,z,w,d,shelfThickness,material,alpha,pose);
+          }
+        }
+
+        for (let number = 1; number <= 6; number++) {
+          const x = unitStart(number), far = number > 3;
+          const y = far ? lowerCabinetY : 0;
+          // The compact layout keeps 20 mm either side of the tote in the rear opening.
+          const backPost = far ? assembly.head?.lowerRearPost ?? .88 : .88;
+          const active = number === job.number;
+          const visible = active ? mix(1,.16,dockFocus) : mix(1,.16,Math.max(dockFocus,shelfFocus));
+          const startY = far ? 2.16 : .54;
+          box(x+.027,y+.032,.02,2.446,.934,.14,'shelf',visible);
+          for (const dx of [.055,2.404]) {
+            for (const dy of [.05,backPost]) box(x+dx,y+dy,.16,.041,.042,1.93-caseReduction,'rail',visible);
+          }
+          for (const dy of [.048,backPost]) box(x+.059,y+dy,caseTop-cabinetCap,2.38,.044,cabinetCap,'shelf',visible);
+          heights.forEach((z,i) => {
+            const level = i+1;
+            const opacity = active && level < job.level ? visible * mix(1,.22,shelfFocus) : visible;
+            for (let c = 1; c <= slots; c++) {
+              const target = active && level === job.level && c === job.column;
+              shelfSupports(slotX(number,c),startY,z,.43,target ? 'target' : 'shelf',opacity);
+            }
+          });
+        }
+
+        const rackAlpha = mix(1,.22,shelfFocus);
+        box(dockX-.27,dockY-.277,.02,.54,.554,.43,'steel',rackAlpha);
+        box(dockX-.245,-.88,.45,.49,.567,.06,'rail',rackAlpha);
+        for (const y of [-.861,-.811,-.761,-.711,-.661,-.611,-.561,-.511,-.461,-.411,-.361]) {
+          box(dockX-.208,y,.503,.416,.018,.008,'steel',rackAlpha);
+        }
+        if (scene.dockLocked) {
+          for (const x of [dockX-.247,dockX+.208]) box(x,dockY-.268,.511,.04,.03,.054,'mechanism',rackAlpha);
+        }
+
+        function drawTablet(pose,accent) {
+          for (const x of [-.36,.25]) {
+            for (const y of [-.34,.24]) box(x,y,.024,.11,.11,.09,'steel',1,pose);
+          }
+          box(-.367,-.445,.104,.734,.89,.26,'steel',1,pose);
+          box(-.35,-.432,.364,.70,.865,.146,'shelf',1,pose);
+          box(-.14,.435,.23,.28,.019,.04,accent,1,pose);
+        }
+
+        function drawRack(pose,loaded) {
+          box(-.244,-.244,.51,.488,.488,.035,'steel',rackAlpha,pose);
+          for (const x of [-.227,.197]) {
+            for (const y of [-.216,.193]) box(x,y,.536,.029,.029,1.294,'steel',rackAlpha,pose);
+          }
+          for (const item of jobs) {
+            shelfSupports(0,-.218,item.rackZ-shelfThickness,.436,'steel',rackAlpha,pose);
+            if (loaded) {
+              box(-.15,-.20,item.rackZ,.30,.40,toteBody,'tote',1,pose);
+              box(-.156,-.205,item.rackZ+toteLipZ,.312,.410,toteLipHeight,'tote',1,pose);
+            }
+          }
+        }
+
+        if (scene.incoming) drawTablet(scene.incoming,'tote-edge');
+        if (scene.remover) drawTablet(scene.remover,'mechanism');
+        if (scene.oldRack) drawRack(scene.oldRack,false);
+        if (scene.newRack) drawRack(scene.newRack,true);
+
+        // A cantilever at the dock extends the bridge travel outside, clear of the cassette.
+        for (const y of [.055,3.02]) box(.08,y,guideBase-drop,7.84,.052,guideThickness,'rail');
+        const reach = mix(pickY-.13,.053,ramp(Math.abs(cx-dockX),.01,.45));
+        box(cx-.047,reach,bridgeZ-drop,.094,3.08-reach,.06,'rail');
+        box(cx-.18,cy-.115,head.bodyBase,.36,.23,head.bodyHeight,'mechanism');
+        box(cx-.19,cy-.096,head.bodyBase+head.bodyHeight,.047,.192,bodyPlate,'steel');
+        const mastBottom = fz - head.mastOffset;
+        if (assembly.head) box(cx-.220,cy-.027,head.bodyBase-.114,.055,.056,.13,'rail');
+        box(cx-.209,cy-.021,mastBottom,.042,.043,head.bodyBase-mastBottom+.026,'mechanism');
+        box(cx-.208,cy-.047,fz-head.forkOffset,.345,.094,head.crossHeight,'mechanism');
+        for (const dx of [-.108,.072]) {
+          const a = Math.min(cy-.105,tip-.172);
+          const b = Math.max(cy+.105,tip+.172);
+          box(cx+dx-.009,cy-.109,fz-head.guideOffset,.052,.218,.022,'rail');
+          box(cx+dx,a,fz-.031,.034,b-a,.031,'mechanism');
+        }
+
+        for (const crate of crates) {
+          const {x,y,z,state,item} = crate;
+          const alpha = state === 'carried' ? 1 : state === 'rack' ? rackAlpha : item === job ? 1 : mix(1,.23,Math.max(dockFocus,shelfFocus));
+          box(x-.15,y-.20,z,.30,.40,toteBody,'tote',alpha);
+          box(x-.156,y-.205,z+toteLipZ,.312,.410,toteLipHeight,'tote',alpha);
+        }
+        return solids;
+      }
+
+      function sampleTime() {
+        if (!playback || !reduced.matches || time === duration) return time;
+        if (selected === beamMode) return beamStills.findLast(at => at <= time) ?? beamStart;
+        if (time >= sortEnd) return exchangeStills.findLast(at => at <= time && at >= sortEnd) ?? sortEnd;
+        const layer = Math.floor(time / travelTime) * travelTime;
+        const sortStill = layer + stills.findLast(offset => offset <= time - layer);
+        return Math.max(sortStill,exchangeStills.findLast(at => at <= time) ?? 0);
+      }
+
+      function paintHeights() {
+        const reading = heightReading();
+        const { assembly, rail, carriage, fork, gap, carriageRange } = reading;
+        const scene = sceneAt(2.84,assembly);
+        const { ceiling, drop, caseTop, ceilingName } = assembly;
+        const left = unitStart(scene.job.number), right = left + unitWidth;
+        const compact = width < 490;
+        const marks = [
+          [ceiling, ceilingName === 'Балка' ? 'Низ балки' : compact ? 'Потолок' : 'Потолок эскиза', meters(ceiling), [right+.08,.93,ceiling]],
+          [rail, compact ? 'Рельс' : 'Верх направляющих', meters(rail), [right-.08,.084,rail]],
+          [carriage, compact ? 'Каретка' : 'Корпус каретки', compact ? meters(carriage) : carriageRange, [scene.cx+.18,scene.cy+.10,carriage]],
+          [caseTop, compact ? 'Шкаф' : 'Верх холодильника', meters(caseTop), [right-.116,.90,caseTop]],
+          [shelfTop, compact ? 'Верх полки' : 'Верхняя полка', meters(shelfTop), [right-.195,.93,shelfTop]],
+        ];
+        if (drop) {
+          marks.push([fork,'Низ вилки',meters(fork),[scene.cx+.12,scene.cy+.04,fork]]);
+          marks.sort((a,b) => b[0]-a[0]);
+        }
+        ctx.font = font;
+        const widths = marks.map(([,name,value]) => ctx.measureText(name + ' ' + value).width);
+        const labelX = width - Math.ceil(Math.max(...widths)) - 8;
+        const artWidth = labelX - 19;
+        camera = fit([left-.13,.014,0],[right+.18,1.08,ceiling],width-artWidth,compact ? 34 : 45);
+        camera[0] += (width/2 - (artWidth/2+4))/camera[2];
+        ctx.clearRect(0,0,width,height);
+        flat(left-.1,.016,unitWidth+.24,1.064,palette.slab);
+        const cutaway = solidsFor(scene,0,0,assembly).flatMap(([x,y,z,l,d,h,material,alpha,pose]) => {
+          if (pose) return [];
+          const x0 = Math.max(x,left-.07), x1 = Math.min(x+l,right+.08);
+          const y0 = Math.max(y,.016), y1 = Math.min(y+d,1.04);
+          return x1 > x0 && y1 > y0 ? [[x0,y0,z,x1-x0,y1-y0,h,material,alpha]] : [];
+        });
+        if (drop) {
+          const storedX = slotX(scene.job.number,2);
+          cutaway.push([storedX-.15,.555,shelfTop,.30,.40,toteBody,'tote',1]);
+          cutaway.push([storedX-.156,.55,shelfTop+toteLipZ,.312,.410,toteLipHeight,'tote',1]);
+        }
+        drawSolids(cutaway);
+
+        const overheadPlane = [[left-.08,.04],[right+.12,.04],[right+.12,1.04],[left-.08,1.04],[left-.08,.04]];
+        stroke(overheadPlane.map(([x,y]) => project([x,y,ceiling])),palette.edge,1.15,[5,4]);
+        if (drop) stroke(overheadPlane.map(([x,y]) => project([x,y,caseTop])),gap < 0 ? palette.clash : palette.edge,1,[3,4]);
+        const marker = z => project([right+.14,.93,z]);
+        stroke([marker(0),marker(ceiling)],palette.edge);
+        const highlightedSpan = assembly.head ? [fork,rail] : [caseTop,ceiling];
+        stroke(highlightedSpan.map(marker),palette.mechanism,1.7);
+        if (gap < 0) stroke([marker(fork),marker(caseTop)],palette.clash,3);
+        const [floorX,floorY] = marker(0);
+        stroke([[floorX-4,floorY],[floorX+4,floorY]],palette.edge);
+        label([right+.14,.93,0],'Пол',compact ? -21 : 0,compact ? 18 : 13);
+
+        let previous = -fontSize;
+        const rowGap = fontSize + (drop ? 7 : 10);
+        marks.forEach(([z,name,value,anchor], i) => {
+          const [markX,markY] = marker(z);
+          const rowY = Math.min(Math.max(markY,previous+rowGap),height-12-rowGap*(marks.length-i-1));
+          const from = project(anchor);
+          const ink = gap < 0 && (z === fork || z === caseTop) ? palette.clash
+            : z === shelfTop ? palette['tote-edge'] : z >= carriage && z !== ceiling ? palette.mechanism : palette.edge;
+          stroke([from,[markX,markY]],ink,1,[3,3]);
+          stroke([[markX-3,markY],[markX+3,markY]],ink,1.25);
+          stroke([[markX+3,markY],[labelX-13,rowY],[labelX-5,rowY]],ink);
+          ctx.font = font;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = palette.foreground;
+          ctx.fillText(name + ' ' + value,labelX,rowY);
+          previous = rowY;
+        });
+      }
+
+      function paintBeamRun(scene, zoomShelf) {
+        const { job, local, cx, cy, fz } = scene;
+        const limit = beamAssembly.ceiling;
+        const guideY = 3.046;
+        const railLine = [[.08,guideY,limit],[7.92,guideY,limit]];
+        poly([...railLine,[7.92,guideY,limit+.096],[.08,guideY,limit+.096]].map(project),palette.steel,null,.6);
+        stroke(railLine.map(project),palette.foreground,1.35,[5,4]);
+        label([mix(7.05,job.x-.44,zoomShelf),guideY,limit+.096],beamLimit,0,-10);
+
+        const ink = palette.mechanism;
+        const markerX = job.x+.31;
+        if (zoomShelf > .5) {
+          label([job.x,job.shelf,job.shelfZ+.30],address(job),-27,-8);
+          if (local >= insert && local < release) {
+            arrow([markerX,cy,job.shelfZ+.235],[markerX,job.shelf,job.shelfZ+.235],ink);
+          } else if (local >= retract && local < retracted) {
+            arrow([markerX,job.shelf,fz+.12],[markerX,cy,fz+.12],ink);
+          } else if (local >= retracted && local < rise) {
+            const markerY = cy+.065;
+            arrow([markerX,markerY,.73],[markerX,markerY,1.60],ink);
+          }
+        } else {
+          label([job.x,job.shelf,job.shelfZ+.30],'Тара 4',0,-5);
+          label([cx,cy+.11,shortHead.bodyBase],'Каретка',0,17);
+          if (local < 6.02) {
+            arrow([cx-.23,cy,limit+.18],[cx-.90,cy,limit+.18],ink);
+          }
+        }
+      }
+
+      function paint(t) {
+        if (!width || !height) return;
+        if (selected === heightsMode) {
+          paintHeights();
+          return;
+        }
+        const underBeam = selected === beamMode;
+        const assembly = underBeam ? beamAssembly : heightVariants.baseline;
+        const scene = sceneAt(t,assembly);
+        const { job, local } = scene;
+        const arrivalFocus = ramp(t,exchange.arrival-.28,exchange.arrival+.34)*(1-ramp(t,exchange.parked+.12,exchange.parked+.62));
+        const closeDock = ramp(local,.09,.54)*(1-ramp(local,1.9,2.36));
+        const parkedFocus = t >= exchange.parked ? closeDock : 0;
+        const zoomExchange = selected < 0 && !underBeam ? Math.max(arrivalFocus,parkedFocus,ramp(t,sortEnd-.47,sortEnd+.19)) : 0;
+        const zoomDock = closeDock*(1-zoomExchange);
+        const zoomShelf = underBeam ? 1-ramp(local,5.61,5.85)
+          : ramp(local,3.36,3.98)*(1-ramp(local,5.32,5.88))*(1-zoomExchange);
+        const entire = underBeam ? fit([.06,1.84,0],[8.07,3.125,2.84],22,42,
+          [[crossX,shortHead.upperRear,2.84]])
+          : fit([0,0,0],[8.24,3.13,2.72],30,46,[[.79,-2.65,0],[3.35,-2.08,0],[dockX,pickY-.13,2.70]]);
+        const dock = fit([.72,-1.51,.10],[2.10,.41,2.69],55,50);
+        const shelf = fit([job.x-1.08,job.rear-.64,underBeam ? .15 : .26],
+          [job.x+.69,job.rear+.64,underBeam ? 2.78 : 2.68],55,50);
+        const exchangeView = fit([.57,-2.62,0],[3.36,-.30,1.86],32,47,
+          [[dockX,pickY-.13,2.71],[dockX,.18,0]]);
+        camera = entire.map((value,i) => mix(mix(mix(value,dock[i],zoomDock),shelf[i],zoomShelf),exchangeView[i],zoomExchange));
+        ctx.clearRect(0,0,width,height);
+        flat(0,0,8,3.125,palette.slab);
+        flat(0,1,8,1.125,palette.walk);
+        flat(dockX-.55,-2.65,1.10,2.65,palette.slab);
+        flat(dockX-.75,pivotY-.75,1.50,1.50,palette.slab);
+        flat(pocketX-.625,pivotY-.55,1.25,1.10,palette['wait-bay']);
+        if (!underBeam) arrow([8.22,1.59,.01],[job.x,1.59,.01],palette['walk-line'],[5,4]);
+        if (t >= exchange.arrival && t < exchange.parked) {
+          arrow([dockX-.45,-2.6,.01],[dockX-.45,pivotY,.01],palette['tote-edge'],[4,3]);
+          arrow([dockX,pivotY-.5,.01],[pocketX,pivotY-.5,.01],palette['tote-edge'],[4,3]);
+        } else if (scene.remover) {
+          const leaving = t >= exchange.leave;
+          const near = [dockX-.43,-.91,.01], far = [dockX-.43,-2.61,.01];
+          arrow(leaving ? near : far,leaving ? far : near,palette.mechanism,[4,3]);
+        } else if (t >= exchange.back && t < exchange.atDock) {
+          arrow([pocketX,pivotY-.5,.01],[dockX,pivotY-.5,.01],palette['tote-edge'],[4,3]);
+        }
+        drawSolids(solidsFor(scene,Math.max(zoomDock,zoomExchange),zoomShelf,assembly));
+        if (underBeam) {
+          paintBeamRun(scene,zoomShelf);
+        } else if (zoomExchange > .56) {
+          label([dockX-.35,dockY+.02,.17],'Док',-14,8);
+          label([pocketX+.51,pivotY+.46,0],width < 430 ? 'Карман' : 'Боковой карман',18,13);
+          for (const crate of scene.crates) {
+            if (crate.state !== 'placed') label([crate.x,crate.y+.21,crate.z+.13],String(crate.item.order));
+          }
+          if (scene.newRack) {
+            for (const item of jobs) {
+              label(movePoint([0,.206,item.rackZ+.12],scene.newRack),String(item.order+4),0,-1);
+            }
+          }
+        } else if (zoomDock > .50) {
+          label([dockX-.38,dockY-.24,.16], 'Кассета', -24, 11);
+          for (const crate of scene.crates) {
+            if (crate.state === 'placed') continue;
+            label([crate.x,crate.y+.21,crate.z+.13], String(crate.item.order), 1, 0);
+          }
+        } else if (zoomShelf > .56) {
+          label([job.x,job.shelf,job.shelfZ+.30], address(job), -27, -8);
+          if (local >= insert && local < release) {
+            arrow([job.x+.22,job.rear,job.shelfZ+.235],[job.x+.22,job.shelf,job.shelfZ+.235],palette.mechanism);
+          }
+        } else {
+          for (let n = 1; n <= 6; n++) label([unitStart(n)+1.24,n > 3 ? 2.99 : .08,2.16], '№' + n, 0, -5);
+          label([dockX,dockY-.24,.25], 'Док', -7, 12);
+          if (scene.incoming) label([pocketX+.50,pivotY+.46,0],'Карман',12,12);
+          if (width > 445) label([7.3,1.49,.05], 'Курьеры', 0, -11);
+          for (const crate of scene.crates) {
+            if (crate.state === 'rack') continue;
+            label([crate.x,crate.y+.20,crate.z+.14], String(crate.item.order), 0, -2);
+          }
+        }
+      }
+
+      function resize() {
+        const bounds = canvas.getBoundingClientRect();
+        width = bounds.width;
+        height = bounds.height;
+        if (!width || !height) return;
+        const ratio = Math.min(devicePixelRatio || 1, 2);
+        canvas.width = Math.round(width*ratio);
+        canvas.height = Math.round(height*ratio);
+        ctx.setTransform(ratio,0,0,ratio,0,0);
+        paint(sampleTime());
+      }
+
+      function description(t) {
+        if (t >= duration) return 'Первая партия в ячейках. Новая кассета зафиксирована в доке, таблетка уехала.';
+        if (t >= exchange.seated) return 'Новая кассета зафиксирована в доке. Таблетка уезжает, каретка может начать раскладку.';
+        if (t >= exchange.push) return 'Таблетка передаёт новую кассету в док целиком по роликам.';
+        if (t >= exchange.back) return 'Проезд свободен. Таблетка с новой партией выезжает из кармана к доку.';
+        if (t >= exchange.clear) return 'Пустая кассета вывезена. Док и проезд свободны.';
+        if (t >= exchange.leave) return 'Свободная таблетка вывозит пустую кассету. Загруженная ждёт в кармане.';
+        if (t >= exchange.pull) return 'Пустая кассета переезжает из дока на свободную таблетку.';
+        if (t >= exchange.collect) return 'Каретка подняла вилку. Свободная таблетка едет за пустой кассетой.';
+        if (t >= sortEnd) return 'Первая партия в ячейках. В доке пустая кассета, в боковом кармане ждёт новая.';
+        if (selected < 0 && t >= exchange.arrival && t < exchange.parked) return 'Следующая таблетка заезжает в боковой карман, пока каретка раскладывает первую партию.';
+        if (t === 0 && !playback) return 'Четыре тары ждут в кассете у дока за шкафом №1.';
+        const {job,local} = sceneAt(t);
+        const prefix = 'Тара ' + job.order + ' → ' + address(job) + '. ';
+        if (t >= exchange.parked && selected === -2) {
+          const state = local < release ? prefix : 'Каретка заканчивает раскладку. ';
+          return state + 'Новая партия ждёт в боковом кармане.';
+        }
+        if (local < .52) return prefix + 'Каретка опускает вилку к таре в кассете.';
+        if (local < take) return prefix + 'Вилка входит в кассету и подхватывает тару.';
+        if (local < 2.47) return prefix + 'Вилка втягивается. Каретка поднимает тару на верхнюю трассу.';
+        if (local < lower) return prefix + (job.number > 3 ? 'Каретка идёт над торцом к другому ряду.' : 'Каретка идёт вдоль тыла верхнего ряда.');
+        if (local < insert) return prefix + 'Каретка опускает тару в тыльном канале.';
+        if (local < release) return prefix + 'Вилка подаёт тару к фасаду на нужном уровне.';
+        return prefix + 'Тара на полке. Каретка возвращается к доку.';
+      }
+
+      function beamDescription(t) {
+        const local = t - beamJob.start;
+        if (local < insert) return 'Шкаф №6. Каретка опускает тару к нижнему ярусу.';
+        if (local < release) return 'Вилка выдвигается и ставит тару в ячейку 4–6.';
+        if (local < retract) return 'Тара на полке. Вилка опускается ниже опор.';
+        if (local < retracted) return 'Вилка втягивается в тыльный канал.';
+        if (local < rise) return 'Вилка втянута и поднимается. Каретка стоит на месте.';
+        return (t < beamEnd ? 'Каретка едет над шкафами. ' : 'Каретка проехала под балкой. ') +
+          'В эскизе ' + beamClearance + ' см над шкафом и ' + beamReserve + ' см между направляющими и балкой.';
+      }
+
+      function update() {
+        const t = sampleTime();
+        const showingDimensions = selected === heightsMode;
+        const showingBeamRun = selected === beamMode;
+        const reading = showingDimensions ? heightReading() : null;
+        const words = reading?.words ?? (showingBeamRun ? beamDescription(t) : description(t));
+        if (status.textContent !== words) status.textContent = words;
+        const alt = reading?.alt ?? (showingBeamRun ? beamAlt : sortingAlt);
+        if (canvas.getAttribute('aria-label') !== alt) canvas.setAttribute('aria-label',alt);
+        if (dimensionOptions.hidden === showingDimensions) dimensionOptions.hidden = !showingDimensions;
+        const caption = playback ? 'Пауза' : resume ? 'Продолжить' : 'Вся партия';
+        if (play.textContent !== caption) play.textContent = caption;
+        const swapPressed = String(selected === -2);
+        if (swap.getAttribute('aria-pressed') !== swapPressed) swap.setAttribute('aria-pressed',swapPressed);
+        const dimensionsPressed = String(showingDimensions);
+        if (dimensions.getAttribute('aria-pressed') !== dimensionsPressed) dimensions.setAttribute('aria-pressed',dimensionsPressed);
+        const beamPressed = String(showingBeamRun);
+        if (beamRun.getAttribute('aria-pressed') !== beamPressed) beamRun.setAttribute('aria-pressed',beamPressed);
+        for (const button of buttons) {
+          const pressed = String(Number(button.dataset.tote) === selected);
+          if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed',pressed);
+        }
+        paint(t);
+      }
+
+      function remember() {
+        const viewNames = { [beamMode]: 'Ход под балкой', [heightsMode]: 'Высоты', '-2': 'Ожидание и обмен', '-1': 'Вся партия' };
+        window.openai?.setWidgetState?.({
+          modelContent: { selected: viewNames[selected] ?? address(jobs[selected]), addresses: jobs.map(address) },
+          privateContent: { time, selected, heightVariant },
+        })?.catch(() => {});
+      }
+
+      function tick(now) {
+        if (!playback) return;
+        playback.at ??= now;
+        const speed = selected === beamMode ? .34 : 1;
+        time = Math.min(playback.end,playback.from+(now-playback.at)*speed/1000);
+        if (time >= playback.end) {
+          playback = null;
+          remember();
+        } else {
+          frame = requestAnimationFrame(tick);
+        }
+        update();
+      }
+
+      function start(from,end,index) {
+        cancelAnimationFrame(frame);
+        selected = index;
+        time = from;
+        resume = null;
+        playback = { from,end,at:null };
+        update();
+        frame = requestAnimationFrame(tick);
+      }
+
+      function pause() {
+        cancelAnimationFrame(frame);
+        const resumeTo = playback.end;
+        time = sampleTime();
+        resume = {from:time,end:resumeTo,index:selected};
+        playback = null;
+        update();
+        remember();
+      }
+
+      play.addEventListener('click',() => {
+        if (playback) pause();
+        else if (resume) start(resume.from,resume.end,resume.index);
+        else start(0,sortEnd,-1);
+      });
+      swap.addEventListener('click',() => start(exchange.arrival,duration,-2));
+      beamRun.addEventListener('click',() => start(beamStart,beamEnd,beamMode));
+      dimensions.addEventListener('click',() => {
+        cancelAnimationFrame(frame);
+        playback = null;
+        resume = null;
+        selected = heightsMode;
+        update();
+        remember();
+      });
+      dimensionSelect.addEventListener('change',() => {
+        if (!Object.hasOwn(heightVariants,dimensionSelect.value)) return;
+        heightVariant = dimensionSelect.value;
+        update();
+        remember();
+      });
+      for (const button of buttons) {
+        button.addEventListener('click',() => {
+          const index = Number(button.dataset.tote);
+          const job = jobs[index];
+          start(job.start,job.start+5.64,index);
+        });
+      }
+
+      function restore(state) {
+        const saved = state?.privateContent;
+        if (playback || !saved || !Number.isFinite(saved.time)) return;
+        const restoredTime = Math.max(0,Math.min(duration,saved.time));
+        const restoredSelection = Number.isInteger(saved.selected) && saved.selected >= beamMode && saved.selected < jobs.length ? saved.selected : -1;
+        const restoredVariant = Object.hasOwn(heightVariants,saved.heightVariant) ? saved.heightVariant : heightVariant;
+        if (restoredTime === time && restoredSelection === selected && restoredVariant === heightVariant) return;
+        time = restoredTime;
+        selected = restoredSelection;
+        heightVariant = restoredVariant;
+        dimensionSelect.value = restoredVariant;
+        resume = null;
+        update();
+      }
+
+      dark.addEventListener('change',() => { colours(); paint(sampleTime()); });
+      reduced.addEventListener('change',update);
+      addEventListener('openai:set_globals',event => {
+        colours();
+        restore(event.detail?.globals?.widgetState);
+        paint(sampleTime());
+      });
+      document.addEventListener('visibilitychange',() => { if (document.hidden && playback) pause(); });
+      colours();
+      restore(window.openai?.widgetState);
+      new ResizeObserver(resize).observe(canvas);
+      resize();
+    })();
+  </script>
+</section>
+</body>
+</html>
